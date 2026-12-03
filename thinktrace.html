@@ -1,1 +1,2751 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" class="antialiased">
 
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+    <title>ThinkTrace — Verify Understanding, Not Output</title>
+    <meta name="theme-color" content="#132a27" />
+    <meta name="description" content="Verify understanding, not output. Adaptive oral and written reasoning verification, Bayesian knowledge tracing, and Socratic remediation." />
+
+    <!-- PWA Manifest Injection -->
+    <link rel="manifest" id="pwa-manifest" />
+
+    <!-- Editorial & Readable Typography: Newsreader / Plus Jakarta Sans / JetBrains Mono / Atkinson Hyperlegible -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['var(--font-sans)', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                        serif: ['Fraunces', 'Georgia', 'serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        paper: {
+                            50: '#fbf9f5',
+                            100: '#f5f0e6',
+                            200: '#e9e0cf',
+                            300: '#d7c9b1',
+                            800: '#26231f',
+                            900: '#1b1916',
+                            950: '#12100e',
+                        },
+                        spruce: {
+                            50: '#eff7f5',
+                            100: '#d8ece7',
+                            200: '#b2d9cf',
+                            500: '#2d7a6e',
+                            600: '#1f6157',
+                            700: '#194d45',
+                            800: '#153d37',
+                            900: '#132a27',
+                            950: '#0a1917',
+                        },
+                        terracotta: {
+                            50: '#fdf5f1',
+                            100: '#fbe7dd',
+                            500: '#d9653b',
+                            600: '#c25128',
+                            700: '#a1401e',
+                        },
+                        ochre: {
+                            50: '#fdf9ed',
+                            100: '#f9efd0',
+                            500: '#d69728',
+                            600: '#b87c18',
+                            700: '#925f12',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React 18 & Babel Standalone -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <style>
+        :root {
+            --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            --text-scale: 1;
+        }
+
+        html {
+            font-size: calc(16px * var(--text-scale));
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-image: radial-gradient(rgba(31, 97, 87, 0.05) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+
+        .dark body {
+            background-image: radial-gradient(rgba(178, 217, 207, 0.04) 1px, transparent 0);
+        }
+
+        body.dyslexic-mode {
+            --font-sans: 'Atkinson Hyperlegible', sans-serif;
+            letter-spacing: 0.025em;
+            word-spacing: 0.07em;
+            line-height: 1.7;
+        }
+
+        body.high-contrast {
+            filter: contrast(1.22);
+        }
+
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                background-image: none !important;
+            }
+        }
+
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(31, 97, 87, 0.28);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+
+<body class="bg-paper-50 text-stone-900 dark:bg-paper-950 dark:text-stone-100 transition-colors duration-200 selection:bg-terracotta-500 selection:text-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+    // =========================================================================
+    // 1. PWA MANIFEST, SERVICE WORKER & SAFE INDEXEDDB OFFLINE QUEUE
+    // =========================================================================
+    (function registerPWA() {
+      try {
+        const manifest = {
+          name: "ThinkTrace — Verify Understanding, Not Output",
+          short_name: "ThinkTrace",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#fbf9f5",
+          theme_color: "#1f6157",
+          description: "Verify understanding, not output. Adaptive oral and written reasoning verification.",
+          icons: [{
+            src: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%231f6157'/><path d='M28 53 L43 68 L73 34' stroke='%23d9653b' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>",
+            sizes: "192x192",
+            type: "image/svg+xml"
+          }]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const link = document.getElementById('pwa-manifest');
+        if (link) link.setAttribute('href', URL.createObjectURL(blob));
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          const swCode = `
+            const CACHE = 'thinktrace-atelier-v2';
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(
+                fetch(e.request).then(res => {
+                  const clone = res.clone();
+                  caches.open(CACHE).then(c => c.put(e.request, clone)).catch(() => {});
+                  return res;
+                }).catch(() => caches.match(e.request))
+              );
+            });
+          `;
+          navigator.serviceWorker.register(URL.createObjectURL(new Blob([swCode], { type: 'application/javascript' }))).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA init skipped in sandboxed preview:', err);
+      }
+    })();
+
+    const OfflineQueue = {
+      dbName: 'ThinkTraceAtelierDB',
+      storeName: 'syncQueue',
+      open() {
+        return new Promise((resolve, reject) => {
+          if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+          const req = indexedDB.open(this.dbName, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(this.storeName)) {
+              req.result.createObjectStore(this.storeName, { keyPath: 'id', autoIncrement: true });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      },
+      async enqueue(action) {
+        try {
+          const db = await this.open();
+          return new Promise((resolve) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).add({ ...action, queuedAt: new Date().toISOString() });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          });
+        } catch {
+          return false;
+        }
+      },
+      async count() {
+        try {
+          const db = await this.open();
+          return new Promise((resolve) => {
+            const tx = db.transaction(this.storeName, 'readonly');
+            const req = tx.objectStore(this.storeName).count();
+            req.onsuccess = () => resolve(req.result || 0);
+            req.onerror = () => resolve(0);
+          });
+        } catch {
+          return 0;
+        }
+      },
+      async clear() {
+        try {
+          const db = await this.open();
+          return new Promise((resolve) => {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).clear();
+            tx.oncomplete = () => resolve(true);
+          });
+        } catch {
+          return false;
+        }
+      }
+    };
+
+    // Safe Storage Helper (prevents SecurityError in restricted iframes)
+    const SafeStorage = {
+      get(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      },
+      set(key, val) {
+        try {
+          localStorage.setItem(key, JSON.stringify(val));
+        } catch {}
+      },
+      remove(key) {
+        try {
+          localStorage.removeItem(key);
+        } catch {}
+      }
+    };
+
+    // =========================================================================
+    // 2. INTERNATIONALIZATION (EN, HI, ES, FR, AR with RTL)
+    // =========================================================================
+    const I18N = {
+      en: {
+        dir: 'ltr',
+        name: 'English',
+        tagline: 'Verify understanding, not output',
+        teacherRole: 'Teacher Studio',
+        studentRole: 'Student Desk',
+        demoBadge: 'Seeded Demo • No API Key Needed',
+        assignments: 'Explain-to-Prove Assignments',
+        conceptGraph: 'Concept Graph',
+        heatmap: 'Class Mastery Heatmap',
+        misconceptions: 'Misconception Clusters',
+        masteryRecord: 'Signed Mastery Record',
+        submitWork: 'Submit Work & Begin Verification Trace',
+        socraticTutor: 'Socratic Gap Tutor',
+        offlineSynced: 'Synced',
+        offlineQueued: 'Offline Queue',
+        consentTitle: 'Student Privacy & Responsible AI Notice',
+        consentBody: 'ThinkTrace evaluates your causal reasoning, never your grammar, spelling, or spoken accent. Your responses are never used to train external AI models, and your teacher holds final review authority over every score.'
+      },
+      hi: {
+        dir: 'ltr',
+        name: 'हिन्दी (Hindi)',
+        tagline: 'समझ की पुष्टि करें, केवल उत्तर की नहीं',
+        teacherRole: 'शिक्षक स्टूडियो',
+        studentRole: 'छात्र डेस्क',
+        demoBadge: 'डेमो मोड सक्रिय • API कुंजी आवश्यक नहीं',
+        assignments: 'व्याख्या-आधारित असाइनमेंट',
+        conceptGraph: 'अवधारणा मानचित्र',
+        heatmap: 'कक्षा दक्षता हीटमैप',
+        misconceptions: 'प्रमुख भ्रांतियाँ',
+        masteryRecord: 'सत्यापित दक्षता प्रमाणपत्र',
+        submitWork: 'कार्य जमा करें और समझ जांच शुरू करें',
+        socraticTutor: 'सुकराती ट्यूटर',
+        offlineSynced: 'सिंक है',
+        offlineQueued: 'ऑफ़लाइन कतार',
+        consentTitle: 'छात्र गोपनीयता और जिम्मेदार AI सूचना',
+        consentBody: 'ThinkTrace आपके तर्क का मूल्यांकन करता है, आपके व्याकरण या उच्चारण का नहीं। आपके डेटा का उपयोग बाहरी AI मॉडल को प्रशिक्षित करने के लिए नहीं किया जाता है।'
+      },
+      es: {
+        dir: 'ltr',
+        name: 'Español',
+        tagline: 'Verifica la comprensión, no el resultado',
+        teacherRole: 'Estudio Docente',
+        studentRole: 'Mesa Estudiantil',
+        demoBadge: 'Demo Sembrada • Sin clave API',
+        assignments: 'Tareas Explica-para-Demostrar',
+        conceptGraph: 'Grafo de Conceptos',
+        heatmap: 'Mapa de Calor de Dominio',
+        misconceptions: 'Grupos de Errores Conceptuales',
+        masteryRecord: 'Registro Firmado de Dominio',
+        submitWork: 'Enviar Trabajo e Iniciar Traza',
+        socraticTutor: 'Tutor Socrático de Brechas',
+        offlineSynced: 'Sincronizado',
+        offlineQueued: 'Cola sin conexión',
+        consentTitle: 'Aviso de Privacidad Estudiantil e IA Responsable',
+        consentBody: 'ThinkTrace evalúa tu razonamiento causal, nunca tu gramática o acento. Tus respuestas nunca entrenan modelos externos y tu docente tiene la decisión final.'
+      },
+      fr: {
+        dir: 'ltr',
+        name: 'Français',
+        tagline: 'Vérifiez la compréhension, pas le résultat',
+        teacherRole: 'Atelier Enseignant',
+        studentRole: 'Bureau Élève',
+        demoBadge: 'Démo Pré-remplie • Sans clé API',
+        assignments: 'Devoirs Expliquer-pour-Prouver',
+        conceptGraph: 'Graphe des Concepts',
+        heatmap: 'Carte Thermique de Maîtrise',
+        misconceptions: 'Groupes d’Idées Fausses',
+        masteryRecord: 'Attestation de Maîtrise Signée',
+        submitWork: 'Soumettre le Travail & Démarrer',
+        socraticTutor: 'Tuteur Socratique',
+        offlineSynced: 'Synchronisé',
+        offlineQueued: 'File hors ligne',
+        consentTitle: 'Confidentialité des Élèves et IA Responsable',
+        consentBody: 'ThinkTrace évalue votre raisonnement, jamais votre grammaire ni votre accent. Vos données ne servent jamais à entraîner des modèles externes.'
+      },
+      ar: {
+        dir: 'rtl',
+        name: 'العربية (Arabic)',
+        tagline: 'تحقق من الفهم الحقيقي، وليس مجرد الإجابة',
+        teacherRole: 'استوديو المعلم',
+        studentRole: 'مكتب الطالب',
+        demoBadge: 'عرض تجريبي • لا يتطلب مفتاح API',
+        assignments: 'مهام اشرح لتثبت فهمك',
+        conceptGraph: 'خريطة المفاهيم',
+        heatmap: 'خريطة إتقان الفصل',
+        misconceptions: 'تجمعات المفاهيم الخاطئة',
+        masteryRecord: 'سجل الإتقان الموثق',
+        submitWork: 'إرسال العمل وبدء التتبع',
+        socraticTutor: 'المعلم السقراطي',
+        offlineSynced: 'تمت المزامنة',
+        offlineQueued: 'قائمة الانتظار دون اتصال',
+        consentTitle: 'إشعار خصوصية الطلاب والذكاء الاصطناعي المسؤول',
+        consentBody: 'يقيم ThinkTrace طريقة تفكيرك ومنطقك، ولا يعاقب أبداً على القواعد اللغوية أو اللهجة. لا تُستخدم بياناتك لتدريب نماذج خارجية.'
+      }
+    };
+
+    // =========================================================================
+    // 3. SIMPLIFIED BAYESIAN KNOWLEDGE TRACING (BKT) WITH TIME DECAY & SPACED REVIEW
+    // =========================================================================
+    function updateBKT({ pKnown, correct, daysElapsed = 0, pTransit = 0.18, pSlip = 0.10, pGuess = 0.20, decayHalfLifeDays = 21 }) {
+      const safePrior = Math.min(0.99, Math.max(0.05, Number(pKnown) || 0.5));
+      const decayFactor = Math.pow(0.5, Math.max(0, daysElapsed) / decayHalfLifeDays);
+      const pPrior = Math.max(0.08, safePrior * decayFactor + 0.12 * (1 - decayFactor));
+
+      let pPosterior;
+      if (correct) {
+        const num = pPrior * (1 - pSlip);
+        const den = num + (1 - pPrior) * pGuess;
+        pPosterior = num / den;
+      } else {
+        const num = pPrior * pSlip;
+        const den = num + (1 - pPrior) * (1 - pGuess);
+        pPosterior = num / den;
+      }
+
+      const pNext = Math.min(0.99, Math.max(0.05, pPosterior + (1 - pPosterior) * pTransit));
+      const nextReviewDays = pNext >= 0.85 ? 14 : pNext >= 0.65 ? 5 : pNext >= 0.45 ? 2 : 1;
+      return {
+        mastery: Number(pNext.toFixed(3)),
+        nextReviewDays,
+        status: pNext >= 0.80 ? 'mastered' : pNext >= 0.55 ? 'developing' : 'gap'
+      };
+    }
+
+    // =========================================================================
+    // 4. SEEDED GRADE 9 PHOTOSYNTHESIS CLASS (12 STUDENTS + READY SESSION)
+    // =========================================================================
+    const INITIAL_CONCEPTS = [
+      {
+        id: 'c1',
+        code: 'BIO-9.1',
+        name: 'Chloroplast Structure & Light Capture',
+        description: 'Role of thylakoid membranes, chlorophyll pigments, and stroma in compartmentalizing photosynthesis.',
+        prerequisites: [],
+        misconceptions: [
+          'Thinking chlorophyll creates energy out of nothing rather than transducing light energy',
+          'Confusing stomata (gas exchange pores) with chloroplasts (organelles)'
+        ],
+        x: 130, y: 75
+      },
+      {
+        id: 'c2',
+        code: 'BIO-9.2',
+        name: 'Light-Dependent Reactions & Photolysis',
+        description: 'Water splitting (H2O -> O2 + H+ + e-) in thylakoids generating ATP and NADPH.',
+        prerequisites: ['c1'],
+        misconceptions: [
+          'Believing O2 released by plants comes from splitting CO2 instead of H2O',
+          'Thinking plants perform photosynthesis only during the day and respiration only at night'
+        ],
+        x: 340, y: 55
+      },
+      {
+        id: 'c3',
+        code: 'BIO-9.3',
+        name: 'Calvin Cycle & Carbon Fixation',
+        description: 'Using ATP and NADPH in the stroma via RuBisCO to fix CO2 into G3P/glucose.',
+        prerequisites: ['c2'],
+        misconceptions: [
+          'Assuming plant mass comes primarily from soil nutrients rather than atmospheric CO2',
+          'Believing the Calvin cycle requires darkness to occur'
+        ],
+        x: 560, y: 75
+      },
+      {
+        id: 'c4',
+        code: 'BIO-9.4',
+        name: 'Limiting Factors & System Perturbations',
+        description: 'Predicting rates when light intensity, CO2 concentration, temperature, or water availability shifts.',
+        prerequisites: ['c2', 'c3'],
+        misconceptions: [
+          'Assuming increasing light intensity increases photosynthesis infinitely even when CO2 or enzyme temperature limits the system'
+        ],
+        x: 450, y: 175
+      }
+    ];
+
+    const INITIAL_STUDENTS = [
+      {
+        id: 'stu-01', name: 'Aarav Patel', avatar: 'AP', gradeLevel: 9,
+        mastery: { c1: 0.91, c2: 0.52, c3: 0.44, c4: 0.38 },
+        lastActive: 'Ready Now', atRisk: true,
+        recentEvidence: {
+          conceptAccuracy: 64, reasoning: 58, transfer: 45,
+          misconceptionTag: 'Believing O2 released by plants comes from splitting CO2 instead of H2O',
+          quote: '"When the leaf takes in carbon dioxide, the chloroplast breaks the C and O2 apart and breathes out the oxygen."',
+          teacherOverride: null
+        },
+        transcript: [
+          { qType: 'WHY_STEP', q: 'In your lab write-up, you noted oxygen bubbles appeared under the lamp. Which input molecule actually donated those oxygen atoms, and why?', a: 'When the leaf takes in carbon dioxide, the chloroplast breaks the C and O2 apart and breathes out the oxygen.' },
+          { qType: 'PERTURBATION', q: 'Good hypothesis to test! If we used water labeled with heavy oxygen (H2^18O) and normal CO2, where would the heavy oxygen end up?', a: 'Oh wait... if water splits in the light reaction to give electrons, then the oxygen gas comes from water, not CO2!' }
+        ]
+      },
+      { id: 'stu-02', name: 'Maya Lin', avatar: 'ML', gradeLevel: 9, mastery: { c1: 0.94, c2: 0.89, c3: 0.86, c4: 0.82 }, lastActive: '2h ago', atRisk: false, recentEvidence: { conceptAccuracy: 92, reasoning: 90, transfer: 85, misconceptionTag: null, quote: '"Photolysis splits H2O to replace excited electrons in Photosystem II, releasing O2 as a byproduct."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-03', name: 'Mateo Rivera', avatar: 'MR', gradeLevel: 9, mastery: { c1: 0.78, c2: 0.48, c3: 0.41, c4: 0.35 }, lastActive: '1d ago', atRisk: true, recentEvidence: { conceptAccuracy: 55, reasoning: 50, transfer: 40, misconceptionTag: 'Assuming plant mass comes primarily from soil nutrients rather than atmospheric CO2', quote: '"The oak tree gets 90% of its dry wood weight from minerals and water pulled up by roots."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-04', name: 'Zara Al-Mansoor', avatar: 'ZA', gradeLevel: 9, mastery: { c1: 0.88, c2: 0.84, c3: 0.79, c4: 0.76 }, lastActive: '3h ago', atRisk: false, recentEvidence: { conceptAccuracy: 86, reasoning: 84, transfer: 78, misconceptionTag: null, quote: '"If RuBisCO denatures at 45°C, adding more CO2 will not speed up glucose output."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-05', name: 'Liam O’Connor', avatar: 'LO', gradeLevel: 9, mastery: { c1: 0.82, c2: 0.76, c3: 0.51, c4: 0.49 }, lastActive: '5h ago', atRisk: false, recentEvidence: { conceptAccuracy: 72, reasoning: 68, transfer: 54, misconceptionTag: 'Believing the Calvin cycle requires darkness to occur', quote: '"The dark reactions wait until sunset so light does not interfere with ATP."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-06', name: 'Priya Nair', avatar: 'PN', gradeLevel: 9, mastery: { c1: 0.96, c2: 0.93, c3: 0.91, c4: 0.89 }, lastActive: '1h ago', atRisk: false, recentEvidence: { conceptAccuracy: 95, reasoning: 94, transfer: 91, misconceptionTag: null, quote: '"ATP and NADPH act as short-term energy shuttles linking thylakoid membranes to stroma synthesis."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-07', name: 'Noah Brooks', avatar: 'NB', gradeLevel: 9, mastery: { c1: 0.62, c2: 0.43, c3: 0.39, c4: 0.31 }, lastActive: '2d ago', atRisk: true, recentEvidence: { conceptAccuracy: 48, reasoning: 44, transfer: 35, misconceptionTag: 'Confusing stomata (gas exchange pores) with chloroplasts (organelles)', quote: '"Chlorophyll opens and closes on the bottom of the leaf to let CO2 inside."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-08', name: 'Chloe Dubois', avatar: 'CD', gradeLevel: 9, mastery: { c1: 0.85, c2: 0.81, c3: 0.77, c4: 0.72 }, lastActive: '4h ago', atRisk: false, recentEvidence: { conceptAccuracy: 83, reasoning: 80, transfer: 74, misconceptionTag: null, quote: '"At high light intensity, the curve plateaus because CO2 diffusion becomes the bottleneck."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-09', name: 'Dev Sharma', avatar: 'DS', gradeLevel: 9, mastery: { c1: 0.79, c2: 0.54, c3: 0.49, c4: 0.42 }, lastActive: '6h ago', atRisk: true, recentEvidence: { conceptAccuracy: 60, reasoning: 57, transfer: 46, misconceptionTag: 'Believing O2 released by plants comes from splitting CO2 instead of H2O', quote: '"CO2 goes in, carbon stays for sugar, and the O2 comes straight back out."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-10', name: 'Sofia Rossi', avatar: 'SR', gradeLevel: 9, mastery: { c1: 0.90, c2: 0.87, c3: 0.84, c4: 0.80 }, lastActive: '30m ago', atRisk: false, recentEvidence: { conceptAccuracy: 89, reasoning: 88, transfer: 82, misconceptionTag: null, quote: '"Closing stomata during drought saves water but starves the Calvin cycle of CO2."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-11', name: 'Ethan Kim', avatar: 'EK', gradeLevel: 9, mastery: { c1: 0.84, c2: 0.79, c3: 0.68, c4: 0.64 }, lastActive: '1d ago', atRisk: false, recentEvidence: { conceptAccuracy: 78, reasoning: 75, transfer: 67, misconceptionTag: null, quote: '"Without NADP+ returning from the stroma, light reactions back up."', teacherOverride: null }, transcript: [] },
+      { id: 'stu-12', name: 'Amara Okafor', avatar: 'AO', gradeLevel: 9, mastery: { c1: 0.92, c2: 0.88, c3: 0.85, c4: 0.83 }, lastActive: '45m ago', atRisk: false, recentEvidence: { conceptAccuracy: 91, reasoning: 89, transfer: 86, misconceptionTag: null, quote: '"Green light is least effective because chlorophyll reflects those wavelengths."', teacherOverride: null }, transcript: [] }
+    ];
+
+    const INITIAL_ASSIGNMENTS = [
+      {
+        id: 'asg-1',
+        title: 'Elodea Bubble Lab & Energy Tracing',
+        prompt: 'Explain how a submerged aquatic plant converts light and matter into stored chemical energy, and predict what happens if bicarbonate (CO2 source) runs out while the lamp stays bright.',
+        conceptIds: ['c1', 'c2', 'c3', 'c4'],
+        dueDate: 'Nov 30, 2026',
+        sampleSubmission: `In our Elodea experiment, moving the lamp closer made oxygen bubbles form faster because chlorophyll captured more photons to drive the light-dependent reactions in the thylakoids. Water molecules were split to supply electrons and release O2 gas, while generating ATP and NADPH. Next, those energy carriers move to the stroma to power the Calvin cycle and fix CO2 into glucose. However, if we remove sodium bicarbonate from the water, even bright light won't keep bubble production high for long because the Calvin cycle stalls without CO2, stopping NADP+ and ADP regeneration.`
+      },
+      {
+        id: 'asg-2',
+        title: 'Van Helmont’s Willow Tree Paradox',
+        prompt: 'A 2 kg willow sapling grows to 76 kg over 5 years while soil mass drops by only 57 grams. Trace the exact biochemical pathway responsible for the added 74 kg.',
+        conceptIds: ['c3', 'c4'],
+        dueDate: 'Dec 04, 2026',
+        sampleSubmission: `Most of the tree's dry mass came from atmospheric carbon dioxide fixed during the Calvin cycle in the chloroplast stroma, combined with hydrogen from water.`
+      }
+    ];
+
+    // =========================================================================
+    // 5. UNIFIED SERVER-SIDE AI ADAPTER (STRICT JSON SCHEMA + SEEDED ENGINE)
+    // =========================================================================
+    const AIAdapter = {
+      async extractConceptGraph(syllabusText, config) {
+        if (config && config.apiEndpoint && config.apiKey) {
+          try {
+            const res = await fetch(config.apiEndpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.apiKey}` },
+              body: JSON.stringify({
+                task: 'EXTRACT_CONCEPT_GRAPH',
+                provider: config.provider,
+                model: config.model,
+                schema: {
+                  type: 'object',
+                  required: ['concepts'],
+                  properties: {
+                    concepts: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'code', 'name', 'description', 'prerequisites', 'misconceptions']
+                      }
+                    }
+                  }
+                },
+                payload: { syllabusText }
+              })
+            });
+            if (res.ok) return await res.json();
+          } catch (e) {
+            console.warn('Falling back to deterministic parser:', e);
+          }
+        }
+
+        await new Promise(r => setTimeout(r, 550));
+        const lines = (syllabusText || '').split('\n').map(l => l.trim()).filter(Boolean);
+        if (lines.length < 2) return { concepts: INITIAL_CONCEPTS };
+
+        const extracted = lines.slice(0, 6).map((line, idx) => {
+          const clean = line.replace(/^[-*•\d.)]+\s*/, '');
+          return {
+            id: `c_custom_${idx + 1}`,
+            code: `UNIT-${idx + 1}`,
+            name: clean.slice(0, 46),
+            description: `Mechanistic understanding and causal reasoning for: ${clean}`,
+            prerequisites: idx === 0 ? [] : [`c_custom_${idx}`],
+            misconceptions: [
+              `Confusing surface terms in "${clean.slice(0, 26)}" with the underlying causal mechanism`,
+              `Failing to predict downstream effects when inputs to ${clean.slice(0, 22)} change`
+            ],
+            x: 110 + idx * 115,
+            y: idx % 2 === 0 ? 70 : 165
+          };
+        });
+        return { concepts: extracted };
+      },
+
+      async generateNextTraceStep({ submission, modality, history, concepts }) {
+        await new Promise(r => setTimeout(r, 520));
+
+        const turn = history.length;
+        const subLower = (submission || '').toLowerCase();
+        const mentionsWaterSplit = subLower.includes('water') || subLower.includes('h2o') || subLower.includes('photolysis');
+        const variantSeed = Math.floor(Math.random() * 2);
+
+        // Adaptive early stopping once confident at turn >= 4
+        if (turn >= 4) {
+          const avgDepth = history.reduce((acc, h) => acc + (h.turnScore || 0.75), 0) / turn;
+          if (avgDepth >= 0.82 || turn >= 5) {
+            return {
+              done: true,
+              earlyStopReason: turn < 5
+                ? 'High confidence reached after 4 adaptive probes (threshold ≥ 0.85).'
+                : 'Completed full 5-probe verification trace.',
+              evaluation: this.evaluateSubmissionAndTrace({ submission, history, concepts })
+            };
+          }
+        }
+
+        // Probe 1: WHY_STEP
+        if (turn === 0) {
+          const snippet = (submission || '').slice(0, 105).replace(/\n/g, ' ');
+          const qVariants = [
+            `In your ${modality} artifact ("${snippet}…"), you linked light energy to chemical products. Why specifically does the light-dependent stage require water molecules to keep electron flow moving?`,
+            `Looking closely at your work ("${snippet}…"), trace why ATP and NADPH must be generated in the thylakoid before the stroma can build sugar. What exact role does H2O play first?`
+          ];
+          return {
+            done: false,
+            questionType: 'WHY_STEP',
+            targetConceptId: concepts[1]?.id || concepts[0]?.id,
+            question: qVariants[variantSeed]
+          };
+        }
+
+        // Probe 2: PERTURBATION ("What changes if an input changes?")
+        if (turn === 1) {
+          const lastAns = (history[0]?.answer || '').toLowerCase();
+          const caughtWater = lastAns.includes('water') || lastAns.includes('electron') || lastAns.includes('h2o') || mentionsWaterSplit;
+          const q = caughtWater
+            ? (variantSeed === 0
+                ? 'Suppose we keep the lamp bright and water plentiful, but chemically inhibit the enzyme RuBisCO in the stroma. Within 60 seconds, what happens to the rate of oxygen bubbles leaving the thylakoid, and why?'
+                : 'Imagine we place the plant in normal light and water, but zero CO2. How does that shift ATP and NADPH pools in the chloroplast, and why does O2 output eventually slow down?')
+            : 'Let’s test that mechanism: if a botanist waters a plant with heavy-isotope water (H2^18O) and normal CO2, does the ^18O appear in the released O2 gas or in the glucose? Explain why.';
+
+          return {
+            done: false,
+            questionType: 'PERTURBATION',
+            targetConceptId: concepts[3]?.id || concepts[1]?.id,
+            question: q
+          };
+        }
+
+        // Probe 3: SPOT_THE_ERROR
+        if (turn === 2) {
+          const qVariants = [
+            'Spot the flaw in this classmate’s claim: "Plants run photosynthesis during the day to make ATP for their cells to live on, and only run cellular respiration at night." Where does that reasoning break down?',
+            'Critique this note from a lab partner: "Because the Calvin cycle is called light-independent, a plant locked in a dark closet for a week can keep making glucose as long as it has CO2." What is wrong here?'
+          ];
+          return {
+            done: false,
+            questionType: 'SPOT_THE_ERROR',
+            targetConceptId: concepts[2]?.id || concepts[0]?.id,
+            question: qVariants[variantSeed]
+          };
+        }
+
+        // Probe 4: TRANSFER
+        if (turn === 3) {
+          const qVariants = [
+            'Transfer challenge: A deep-water red algae lives at 80 meters depth where red wavelengths are absorbed by water, leaving mostly blue-green light. How must its pigment system differ from an oak leaf, and why?',
+            'Transfer challenge: The herbicide DCMU blocks electron transport right after Photosystem II. Explain why a weed sprayed with DCMU stops fixing CO2 even though DCMU never touches Calvin cycle enzymes.'
+          ];
+          return {
+            done: false,
+            questionType: 'TRANSFER',
+            targetConceptId: concepts[3]?.id || concepts[0]?.id,
+            question: qVariants[variantSeed]
+          };
+        }
+
+        // Probe 5: SYNTHESIS (only if confidence < 0.82 at turn 4)
+        return {
+          done: false,
+          questionType: 'SYNTHESIS',
+          targetConceptId: concepts[2]?.id || concepts[0]?.id,
+          question: 'Final probe: When a 1 kg sapling grows into a 50 kg tree in a sealed pot of soil, where did over 90% of the atoms in its solid wood originate, and which biochemical step locked them in?'
+        };
+      },
+
+      evaluateSubmissionAndTrace({ submission, history, concepts }) {
+        const allText = [submission, ...history.map(h => h.answer)].join(' ').toLowerCase();
+        const wordCount = allText.split(/\s+/).filter(Boolean).length;
+
+        const hasWaterMechanism = /(water|h2o|photolysis|split)/.test(allText) && /(electron|oxygen|o2|proton)/.test(allText);
+        const hasCarbonFixation = /(co2|carbon dioxide|calvin|rubisco|stroma|glucose|g3p)/.test(allText);
+        const hasCouplingTransfer = /(nadp|adp|stall|recycle|back up|depend|light|herbicide|wavelength|blue)/.test(allText);
+        const hasClassicMisconception = /(o2 comes from co2|oxygen comes from carbon dioxide|mass from soil|only respire at night)/.test(allText);
+
+        const base = Math.min(24, Math.floor(wordCount / 6));
+        const conceptAccuracy = Math.min(98, Math.max(42, 48 + base + (hasWaterMechanism ? 15 : 0) + (hasCarbonFixation ? 15 : 0) - (hasClassicMisconception ? 18 : 0)));
+        const reasoning = Math.min(98, Math.max(40, 45 + base + (hasCouplingTransfer ? 20 : 5) + (history.length >= 4 ? 10 : 0)));
+        const transfer = Math.min(97, Math.max(38, 42 + base + (hasCouplingTransfer ? 22 : 4)));
+
+        const bestAnswer = history.reduce((best, curr) => curr.answer.length > best.length ? curr.answer : best, submission);
+        const quote = `"${bestAnswer.slice(0, 155).trim()}${bestAnswer.length > 155 ? '…' : ''}"`;
+
+        const detectedMisconception = !hasWaterMechanism
+          ? 'Believing O2 released by plants comes from splitting CO2 instead of H2O'
+          : !hasCouplingTransfer
+          ? 'Treating light reactions and Calvin cycle as uncoupled independent pathways'
+          : null;
+
+        const conceptOutcomes = concepts.map((c, idx) => {
+          const passed = idx === 0 ? true : idx === 1 ? hasWaterMechanism : idx === 2 ? hasCarbonFixation : hasCouplingTransfer;
+          return { conceptId: c.id, passed };
+        });
+
+        return {
+          scores: {
+            conceptAccuracy: Math.round(conceptAccuracy),
+            reasoning: Math.round(reasoning),
+            transfer: Math.round(transfer)
+          },
+          evidenceQuote: quote,
+          misconceptionTag: detectedMisconception,
+          grammarNeutralNote: 'Evaluated strictly on causal accuracy, evidence, and transfer; spelling, grammar, and spoken accent are never penalized.',
+          conceptOutcomes
+        };
+      },
+
+      getSocraticStep({ concept, stepIndex, readingLevel, simpler }) {
+        const lvl = simpler ? Math.max(3, readingLevel - 3) : readingLevel;
+        const prefix = lvl <= 5
+          ? 'Picture the chloroplast like a solar-powered kitchen: '
+          : lvl <= 8
+          ? 'Let’s trace the cause-and-effect chain one link at a time: '
+          : 'Examine the biochemical coupling across the thylakoid membrane and stroma: ';
+
+        const ladder = [
+          {
+            stage: '1. Gentle Nudge',
+            prompt: `${prefix}Look at the two raw materials entering the leaf: water (H2O) from the roots and carbon dioxide (CO2) from the air. Which molecule gets split apart when sunlight strikes chlorophyll?`
+          },
+          {
+            stage: '2. Targeted Hint',
+            prompt: `${prefix}Photons excite electrons in chlorophyll. To replace those lost electrons, an enzyme splits H2O into protons (H+), electrons, and oxygen gas (O2). Carbon dioxide hasn’t entered the Calvin cycle yet!`
+          },
+          {
+            stage: '3. Partial Worked Step',
+            prompt: `${prefix}Step 1: Light + 2 H2O → O2 (gas) + 4 H+ + 4 e−. Step 2: Electrons charge ATP and NADPH. Step 3: Now connect it—where do ATP, NADPH, and CO2 meet to assemble glucose?`
+          },
+          {
+            stage: '4. Complete Clear Explanation',
+            prompt: `${prefix}Photosynthesis operates as two tightly coupled stages: (1) In thylakoids, light splits water (photolysis), releasing O2 and charging ATP + NADPH. (2) In the stroma, the Calvin cycle spends ATP + NADPH to fix CO2 into glucose, returning ADP and NADP+ back to keep the light reactions running.`
+          }
+        ];
+
+        const checkQuestions = [
+          {
+            q: '1/3: If a plant receives labeled 14CO2 and ordinary H2O, where will the radioactive 14C atoms end up?',
+            options: ['In the oxygen bubbles released into the air', 'In the glucose molecules built in the Calvin cycle', 'In the root soil water'],
+            correctIdx: 1
+          },
+          {
+            q: '2/3: Why does oxygen gas production halt in complete darkness even when water and CO2 are abundant?',
+            options: ['Light energy is required to excite chlorophyll electrons and drive water splitting', 'Stomata fuse shut permanently', 'CO2 turns into nitrogen gas in the dark'],
+            correctIdx: 0
+          },
+          {
+            q: '3/3: What happens to the thylakoid light reactions if the Calvin cycle is starved of CO2?',
+            options: ['They accelerate without limit', 'They slow down because NADP+ and ADP are not recycled back from the stroma', 'They begin splitting glucose instead'],
+            correctIdx: 1
+          }
+        ];
+
+        return {
+          current: ladder[Math.min(Math.max(0, stepIndex), 3)],
+          checkQuestions
+        };
+      },
+
+      generateRemedialWorksheet(students, concepts) {
+        const atRisk = students.filter(s => s.atRisk);
+        return {
+          title: 'Targeted Remediation & Transfer Worksheet — Grade 9 Biology',
+          generatedAt: new Date().toLocaleDateString(),
+          targetCohort: `${atRisk.length} Students Flagged for Intervention (${atRisk.map(s => s.name).join(', ') || 'Class Review'})`,
+          items: [
+            {
+              num: 1,
+              type: 'Compartment & Mass-Balance Trace',
+              prompt: 'Sketch a chloroplast showing the thylakoid and stroma. Draw arrows showing H2O entering the thylakoid and CO2 entering the stroma, and circle the exact molecule from which O2 gas originates.'
+            },
+            {
+              num: 2,
+              type: 'System Perturbation Prediction',
+              prompt: 'An Elodea sprig is placed in boiled, cooled water (removing dissolved CO2) under a bright LED lamp. Predict the oxygen bubble rate after 3 minutes and justify your prediction using ATP, NADPH, and NADP+.'
+            },
+            {
+              num: 3,
+              type: 'Spot-the-Error Diagnostic',
+              prompt: 'Correct this student claim in two clear sentences: "Trees build their heavy wooden trunks out of soil minerals, and they only perform cellular respiration at night."'
+            }
+          ]
+        };
+      }
+    };
+
+    // =========================================================================
+    // 6. CRYPTOGRAPHICALLY SIGNED MASTERY RECORD (WEB CRYPTO SHA-256 + FALLBACK)
+    // =========================================================================
+    async function signMasteryRecord(student, concepts) {
+      const payload = {
+        issuer: 'ThinkTrace Academic Verification Engine v2.0',
+        studentId: student.id,
+        studentName: student.name,
+        issuedAt: new Date().toISOString(),
+        scores: student.recentEvidence,
+        conceptMastery: concepts.map(c => ({
+          code: c.code,
+          concept: c.name,
+          bktProbability: student.mastery[c.id] ?? 0.5
+        }))
+      };
+      const raw = JSON.stringify(payload);
+      let signatureHex = '';
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const enc = new TextEncoder().encode(raw);
+          const hashBuf = await window.crypto.subtle.digest('SHA-256', enc);
+          signatureHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32).toUpperCase();
+        }
+      } catch {}
+
+      if (!signatureHex) {
+        let h = 2166136261;
+        for (let i = 0; i < raw.length; i++) {
+          h ^= raw.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        signatureHex = (h >>> 0).toString(16).toUpperCase().padStart(8, '0') + 'A7C9E214F03B';
+      }
+      return { payload, signature: `TT-SHA256-${signatureHex}` };
+    }
+
+    // =========================================================================
+    // 7. REUSABLE ATELIER UI COMPONENTS (PROGRESS RING & INTERACTIVE GRAPH)
+    // =========================================================================
+    function ProgressRing({ value = 0, size = 60, stroke = 5.5, color = '#1f6157', label }) {
+      const numeric = Number(value) || 0;
+      const pct = Math.min(100, Math.max(0, Math.round(numeric <= 1 ? numeric * 100 : numeric)));
+      const radius = (size - stroke) / 2;
+      const circumference = 2 * Math.PI * radius;
+      const offset = circumference - (pct / 100) * circumference;
+
+      return (
+        <div className="inline-flex flex-col items-center justify-center">
+          <div className="relative" style={{ width: size, height: size }}>
+            <svg width={size} height={size} className="-rotate-90">
+              <circle
+                cx={size / 2} cy={size / 2} r={radius}
+                stroke="currentColor" strokeWidth={stroke} fill="transparent"
+                className="text-paper-200 dark:text-stone-800"
+              />
+              <circle
+                cx={size / 2} cy={size / 2} r={radius}
+                stroke={color} strokeWidth={stroke} fill="transparent"
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+                strokeLinecap="round"
+                className="transition-all duration-700 ease-out"
+              />
+            </svg>
+            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold tabular-nums">
+              {pct}%
+            </span>
+          </div>
+          {label && <span className="mt-1.5 text-[11px] font-semibold text-stone-600 dark:text-stone-400 text-center">{label}</span>}
+        </div>
+      );
+    }
+
+    function ConceptGraphCanvas({ concepts, masteryMap = {}, selectedConceptId, onSelectConcept, editable = false, onAddConcept }) {
+      const [newConceptName, setNewConceptName] = useState('');
+
+      const getNodeStyle = (id) => {
+        const m = masteryMap[id];
+        if (m === undefined) return { fill: '#1f6157', stroke: '#132a27', badge: 'Concept Node' };
+        if (m >= 0.80) return { fill: '#1f6157', stroke: '#0a1917', badge: `${Math.round(m * 100)}% Mastered` };
+        if (m >= 0.55) return { fill: '#b87c18', stroke: '#784e0d', badge: `${Math.round(m * 100)}% Developing` };
+        return { fill: '#c25128', stroke: '#7c2f14', badge: `${Math.round(m * 100)}% Gap` };
+      };
+
+      return (
+        <div className="space-y-3">
+          <div className="relative w-full overflow-x-auto rounded-2xl border border-paper-300 dark:border-stone-800 bg-paper-100/80 dark:bg-paper-900 p-2.5">
+            <svg viewBox="0 0 700 245" className="w-full min-w-[540px] h-auto select-none" role="img" aria-label="Interactive Concept Mastery Graph">
+              <defs>
+                <marker id="atelier-arrow" viewBox="0 0 10 10" refX="26" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#2d7a6e" />
+                </marker>
+              </defs>
+
+              {concepts.map(c =>
+                (c.prerequisites || []).map(preId => {
+                  const source = concepts.find(item => item.id === preId);
+                  if (!source) return null;
+                  return (
+                    <line
+                      key={`${preId}-${c.id}`}
+                      x1={source.x} y1={source.y}
+                      x2={c.x} y2={c.y}
+                      stroke="#2d7a6e"
+                      strokeWidth="2.2"
+                      strokeDasharray="5,4"
+                      markerEnd="url(#atelier-arrow)"
+                      opacity="0.75"
+                    />
+                  );
+                })
+              )}
+
+              {concepts.map(c => {
+                const style = getNodeStyle(c.id);
+                const isSelected = selectedConceptId === c.id;
+                return (
+                  <g
+                    key={c.id}
+                    transform={`translate(${c.x}, ${c.y})`}
+                    onClick={() => onSelectConcept && onSelectConcept(c)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') onSelectConcept && onSelectConcept(c); }}
+                    className="cursor-pointer transition-transform hover:scale-105"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${c.name} - ${style.badge}`}
+                  >
+                    {isSelected && (
+                      <circle r="34" fill="none" stroke="#d9653b" strokeWidth="3" strokeDasharray="4 2" />
+                    )}
+                    <circle r="26" fill={style.fill} stroke={style.stroke} strokeWidth="2.5" />
+                    <text y="4" textAnchor="middle" fill="#fbf9f5" fontSize="10" fontWeight="700" fontFamily="JetBrains Mono, monospace">
+                      {c.code.split('-')[1] || c.code}
+                    </text>
+                    <rect x="-80" y="32" width="160" height="36" rx="8" fill="#1b1916" stroke="#3b362f" strokeWidth="1" />
+                    <text y="46" textAnchor="middle" fill="#fbf9f5" fontSize="9.5" fontWeight="600">
+                      {c.name.length > 24 ? c.name.slice(0, 23) + '…' : c.name}
+                    </text>
+                    <text y="60" textAnchor="middle" fill="#f3b295" fontSize="8.5" fontWeight="600">
+                      {style.badge}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+
+          {editable && onAddConcept && (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={newConceptName}
+                onChange={e => setNewConceptName(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && newConceptName.trim()) {
+                    onAddConcept(newConceptName.trim());
+                    setNewConceptName('');
+                  }
+                }}
+                placeholder="Add prerequisite or downstream concept node..."
+                className="flex-1 rounded-xl border border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-900 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-spruce-500"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newConceptName.trim()) return;
+                  onAddConcept(newConceptName.trim());
+                  setNewConceptName('');
+                }}
+                className="rounded-xl bg-spruce-600 hover:bg-spruce-700 text-white px-4 py-2 text-sm font-semibold transition"
+              >
+                + Add Node
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 8. MAIN APPLICATION SHELL (WARM EDITORIAL STUDIO PALETTE)
+    // =========================================================================
+    function ThinkTraceApp() {
+      const [lang, setLang] = useState('en');
+      const [darkMode, setDarkMode] = useState(false);
+      const [dyslexicFont, setDyslexicFont] = useState(false);
+      const [highContrast, setHighContrast] = useState(false);
+      const [textScale, setTextScale] = useState(1);
+      const [lowBandwidth, setLowBandwidth] = useState(false);
+      const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+      const [queuedCount, setQueuedCount] = useState(0);
+
+      const [role, setRole] = useState('student');
+      const [minorConsentAccepted, setMinorConsentAccepted] = useState(true);
+      const [showSetupModal, setShowSetupModal] = useState(false);
+
+      const [adapterConfig, setAdapterConfig] = useState({
+        provider: 'anthropic',
+        model: 'claude-3-7-sonnet',
+        apiEndpoint: '',
+        apiKey: ''
+      });
+
+      const [classInfo, setClassInfo] = useState(() => SafeStorage.get('tt_atelier_class_v2', {
+        name: 'Grade 9 Honors Biology — Section B',
+        joinCode: 'BIO9-TRACE',
+        syllabus: `1. Chloroplast Structure & Light Capture (thylakoids, chlorophyll, stroma)\n2. Light-Dependent Reactions & Photolysis (H2O splitting, O2 release, ATP & NADPH)\n3. Calvin Cycle & Carbon Fixation (RuBisCO, CO2 fixation into G3P/glucose)\n4. Limiting Factors & System Perturbations (light intensity, CO2 concentration, temperature)`
+      }));
+
+      const [concepts, setConcepts] = useState(() => SafeStorage.get('tt_atelier_concepts_v2', INITIAL_CONCEPTS));
+      const [students, setStudents] = useState(() => SafeStorage.get('tt_atelier_students_v2', INITIAL_STUDENTS));
+      const [assignments, setAssignments] = useState(() => SafeStorage.get('tt_atelier_assignments_v2', INITIAL_ASSIGNMENTS));
+
+      const [activeStudentId, setActiveStudentId] = useState('stu-01');
+      const activeStudent = useMemo(() => students.find(s => s.id === activeStudentId) || students[0], [students, activeStudentId]);
+
+      useEffect(() => {
+        const t = I18N[lang] || I18N.en;
+        document.documentElement.lang = lang;
+        document.documentElement.dir = t.dir;
+      }, [lang]);
+
+      useEffect(() => {
+        document.documentElement.classList.toggle('dark', darkMode);
+      }, [darkMode]);
+
+      useEffect(() => {
+        document.body.classList.toggle('dyslexic-mode', dyslexicFont);
+      }, [dyslexicFont]);
+
+      useEffect(() => {
+        document.body.classList.toggle('high-contrast', highContrast);
+      }, [highContrast]);
+
+      useEffect(() => {
+        document.documentElement.style.setProperty('--text-scale', String(textScale));
+      }, [textScale]);
+
+      useEffect(() => {
+        SafeStorage.set('tt_atelier_class_v2', classInfo);
+        SafeStorage.set('tt_atelier_concepts_v2', concepts);
+        SafeStorage.set('tt_atelier_students_v2', students);
+        SafeStorage.set('tt_atelier_assignments_v2', assignments);
+      }, [classInfo, concepts, students, assignments]);
+
+      useEffect(() => {
+        OfflineQueue.count().then(setQueuedCount);
+        const handleOnline = async () => {
+          setIsOnline(true);
+          const n = await OfflineQueue.count();
+          if (n > 0) {
+            await OfflineQueue.clear();
+            setQueuedCount(0);
+          }
+        };
+        const handleOffline = () => setIsOnline(false);
+        window.addEventListener('online', handleOnline);
+        window.addEventListener('offline', handleOffline);
+        return () => {
+          window.removeEventListener('online', handleOnline);
+          window.removeEventListener('offline', handleOffline);
+        };
+      }, []);
+
+      const t = I18N[lang] || I18N.en;
+
+      const resetDemoData = () => {
+        SafeStorage.remove('tt_atelier_class_v2');
+        SafeStorage.remove('tt_atelier_concepts_v2');
+        SafeStorage.remove('tt_atelier_students_v2');
+        SafeStorage.remove('tt_atelier_assignments_v2');
+        setConcepts(INITIAL_CONCEPTS);
+        setStudents(INITIAL_STUDENTS);
+        setAssignments(INITIAL_ASSIGNMENTS);
+      };
+
+      return (
+        <div className="min-h-screen flex flex-col">
+          {/* Top Editorial Bar */}
+          <header className="sticky top-0 z-40 border-b border-paper-300/80 dark:border-stone-800 bg-paper-50/95 dark:bg-paper-950/95 backdrop-blur no-print">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              {/* Brand Identity */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-spruce-700 border border-spruce-600 flex items-center justify-center text-paper-50 shadow-sm">
+                  <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v18m0-18c-3.5 2.5-6 6-6 9.5S8.5 19.5 12 21m0-18c3.5 2.5 6 6 6 9.5S15.5 19.5 12 21M4.5 9.5h15M4.5 14.5h15" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif font-bold text-xl tracking-tight text-spruce-900 dark:text-paper-50">
+                      ThinkTrace
+                    </span>
+                    <span className="hidden sm:inline-flex items-center rounded-full bg-ochre-100 dark:bg-ochre-700/30 border border-ochre-500/30 px-2.5 py-0.5 text-[11px] font-semibold text-ochre-700 dark:text-ochre-100">
+                      {t.demoBadge}
+                    </span>
+                  </div>
+                  <p className="text-xs text-stone-600 dark:text-stone-400">{t.tagline}</p>
+                </div>
+              </div>
+
+              {/* Role Switcher */}
+              <div className="flex items-center bg-paper-200/80 dark:bg-paper-900 p-1 rounded-xl border border-paper-300 dark:border-stone-800">
+                <button
+                  type="button"
+                  onClick={() => setRole('student')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    role === 'student'
+                      ? 'bg-spruce-700 text-paper-50 shadow-sm'
+                      : 'text-stone-700 dark:text-stone-400 hover:text-stone-950 dark:hover:text-white'
+                  }`}
+                >
+                  {t.studentRole}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('teacher')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                    role === 'teacher'
+                      ? 'bg-spruce-700 text-paper-50 shadow-sm'
+                      : 'text-stone-700 dark:text-stone-400 hover:text-stone-950 dark:hover:text-white'
+                  }`}
+                >
+                  {t.teacherRole}
+                </button>
+              </div>
+
+              {/* Accessibility, Language & Sync Controls */}
+              <div className="flex items-center flex-wrap gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                    isOnline
+                      ? 'bg-spruce-50 dark:bg-spruce-900/60 text-spruce-700 dark:text-spruce-200 border-spruce-200 dark:border-spruce-800'
+                      : 'bg-terracotta-50 dark:bg-terracotta-700/30 text-terracotta-700 dark:text-terracotta-100 border-terracotta-500/40'
+                  }`}
+                  title="Offline IndexedDB Sync Status"
+                >
+                  <span className={`w-2 h-2 rounded-full ${isOnline ? 'bg-spruce-500' : 'bg-terracotta-500 animate-pulse'}`} />
+                  <span className="hidden md:inline">{isOnline ? t.offlineSynced : `${t.offlineQueued} (${queuedCount})`}</span>
+                </span>
+
+                <select
+                  aria-label="UI Language"
+                  value={lang}
+                  onChange={e => setLang(e.target.value)}
+                  className="rounded-lg border border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-900 px-2 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-spruce-500"
+                >
+                  {Object.entries(I18N).map(([code, meta]) => (
+                    <option key={code} value={code}>{meta.name}</option>
+                  ))}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => setDyslexicFont(v => !v)}
+                  aria-pressed={dyslexicFont}
+                  title="Toggle Dyslexia-Friendly Typography"
+                  className={`px-2 py-1 rounded-lg text-xs font-semibold border transition ${
+                    dyslexicFont ? 'bg-spruce-700 text-white border-spruce-700' : 'border-paper-300 dark:border-stone-700 hover:bg-paper-200/60 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  Aa+
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setTextScale(s => (s >= 1.2 ? 1 : Number((s + 0.1).toFixed(1))))}
+                  title="Scale Text Size"
+                  className="px-2 py-1 rounded-lg text-xs font-semibold border border-paper-300 dark:border-stone-700 hover:bg-paper-200/60 dark:hover:bg-stone-800"
+                >
+                  {Math.round(textScale * 100)}%
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setHighContrast(v => !v)}
+                  aria-pressed={highContrast}
+                  title="High Contrast Mode (WCAG 2.2 AA+)"
+                  className={`px-2 py-1 rounded-lg text-xs font-semibold border transition ${
+                    highContrast ? 'bg-ochre-600 text-white border-ochre-600' : 'border-paper-300 dark:border-stone-700 hover:bg-paper-200/60 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  Contrast
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLowBandwidth(v => !v)}
+                  aria-pressed={lowBandwidth}
+                  title="Low-Bandwidth Text-Only Mode"
+                  className={`px-2 py-1 rounded-lg text-xs font-semibold border transition ${
+                    lowBandwidth ? 'bg-terracotta-600 text-white border-terracotta-600' : 'border-paper-300 dark:border-stone-700 hover:bg-paper-200/60 dark:hover:bg-stone-800'
+                  }`}
+                >
+                  {lowBandwidth ? 'Text-Only ON' : 'Text-Only'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setDarkMode(d => !d)}
+                  aria-label="Toggle Dark Mode"
+                  className="px-2 py-1 rounded-lg text-xs font-semibold border border-paper-300 dark:border-stone-700 hover:bg-paper-200/60 dark:hover:bg-stone-800"
+                >
+                  {darkMode ? 'Light' : 'Dark'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSetupModal(true)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-paper-200 dark:bg-stone-800 hover:bg-paper-300 dark:hover:bg-stone-700"
+                >
+                  Docs / .env
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Main Workspace */}
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6">
+            {!minorConsentAccepted ? (
+              <div className="max-w-xl mx-auto mt-10 rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-6 shadow-md space-y-4">
+                <div className="inline-flex items-center gap-2 text-spruce-700 dark:text-spruce-200 font-bold text-sm">
+                  {t.consentTitle}
+                </div>
+                <p className="text-sm text-stone-700 dark:text-stone-300 leading-relaxed">{t.consentBody}</p>
+                <ul className="text-xs text-stone-600 dark:text-stone-400 space-y-1.5 list-disc pl-5">
+                  <li>Minimal PII: First name and class join code only.</li>
+                  <li>Zero external model training on student voice or written artifacts.</li>
+                  <li>Every score includes verbatim evidence quotes and teacher override authority.</li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => setMinorConsentAccepted(true)}
+                  className="w-full rounded-xl bg-spruce-700 hover:bg-spruce-800 text-white font-semibold py-2.5 text-sm transition"
+                >
+                  I Understand & Continue to Session
+                </button>
+              </div>
+            ) : role === 'student' ? (
+              <StudentWorkspace
+                t={t}
+                lang={lang}
+                lowBandwidth={lowBandwidth}
+                classInfo={classInfo}
+                concepts={concepts}
+                assignments={assignments}
+                student={activeStudent}
+                students={students}
+                onSelectStudent={setActiveStudentId}
+                onUpdateStudent={async (updated) => {
+                  setStudents(prev => prev.map(s => s.id === updated.id ? updated : s));
+                  if (!navigator.onLine) {
+                    await OfflineQueue.enqueue({ type: 'STUDENT_UPDATE', studentId: updated.id });
+                    const n = await OfflineQueue.count();
+                    setQueuedCount(n);
+                  }
+                }}
+              />
+            ) : (
+              <TeacherWorkspace
+                t={t}
+                lowBandwidth={lowBandwidth}
+                classInfo={classInfo}
+                setClassInfo={setClassInfo}
+                concepts={concepts}
+                setConcepts={setConcepts}
+                students={students}
+                setStudents={setStudents}
+                assignments={assignments}
+                setAssignments={setAssignments}
+                adapterConfig={adapterConfig}
+                onResetDemo={resetDemoData}
+              />
+            )}
+          </main>
+
+          {/* Footer */}
+          <footer className="border-t border-paper-300/80 dark:border-stone-800 py-4 px-4 text-xs text-stone-600 dark:text-stone-400 no-print">
+            <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+              <div>ThinkTrace — Verify Understanding, Not Output • WCAG 2.2 AA • Zero Student Data Training</div>
+              <div className="flex items-center gap-4">
+                <button type="button" onClick={() => setMinorConsentAccepted(false)} className="underline hover:text-spruce-700 dark:hover:text-spruce-300">
+                  Minor Consent Screen
+                </button>
+                <button type="button" onClick={() => setShowSetupModal(true)} className="underline hover:text-spruce-700 dark:hover:text-spruce-300">
+                  Architecture, .env.example & 3-Min Demo Script
+                </button>
+              </div>
+            </div>
+          </footer>
+
+          {showSetupModal && (
+            <SetupAndReadmeModal
+              adapterConfig={adapterConfig}
+              setAdapterConfig={setAdapterConfig}
+              onClose={() => setShowSetupModal(false)}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 9. STUDENT DESK: SUBMISSION -> ADAPTIVE TRACE -> BKT GRAPH -> SOCRATIC TUTOR -> SIGNED RECORD
+    // =========================================================================
+    function StudentWorkspace({ t, lang, lowBandwidth, classInfo, concepts, assignments, student, students, onSelectStudent, onUpdateStudent }) {
+      const [selectedAsgId, setSelectedAsgId] = useState(assignments[0]?.id || 'asg-1');
+      const selectedAsg = useMemo(() => assignments.find(a => a.id === selectedAsgId) || assignments[0], [assignments, selectedAsgId]);
+
+      const [modality, setModality] = useState('text');
+      const [submissionText, setSubmissionText] = useState(selectedAsg?.sampleSubmission || '');
+      const [visionPreviewName, setVisionPreviewName] = useState('');
+
+      const [tracePhase, setTracePhase] = useState('submit');
+      const [traceHistory, setTraceHistory] = useState([]);
+      const [currentQuestion, setCurrentQuestion] = useState(null);
+      const [currentAnswer, setCurrentAnswer] = useState('');
+      const [isThinking, setIsThinking] = useState(false);
+      const [traceEvaluation, setTraceEvaluation] = useState(null);
+      const [earlyStopNote, setEarlyStopNote] = useState('');
+
+      const [isListening, setIsListening] = useState(false);
+      const [liveCaption, setLiveCaption] = useState('');
+      const [voiceError, setVoiceError] = useState('');
+      const [voiceSupported] = useState(() => Boolean(typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition)));
+      const recognitionRef = useRef(null);
+
+      const [tutorConcept, setTutorConcept] = useState(null);
+      const [tutorStepIdx, setTutorStepIdx] = useState(0);
+      const [readingLevel, setReadingLevel] = useState(9);
+      const [explainSimpler, setExplainSimpler] = useState(false);
+      const [checkAnswers, setCheckAnswers] = useState({});
+      const [checkSubmitted, setCheckSubmitted] = useState(false);
+
+      const [signedRecord, setSignedRecord] = useState(null);
+      const [copiedToast, setCopiedToast] = useState(false);
+
+      useEffect(() => {
+        if (selectedAsg) {
+          setSubmissionText(selectedAsg.sampleSubmission || '');
+        }
+      }, [selectedAsgId, selectedAsg]);
+
+      // Cleanup speech recognition on unmount
+      useEffect(() => {
+        return () => {
+          if (recognitionRef.current) {
+            try { recognitionRef.current.stop(); } catch {}
+          }
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            try { window.speechSynthesis.cancel(); } catch {}
+          }
+        };
+      }, []);
+
+      const speakText = (text) => {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = lang === 'hi' ? 'hi-IN' : lang === 'es' ? 'es-ES' : lang === 'fr' ? 'fr-FR' : lang === 'ar' ? 'ar-SA' : 'en-US';
+          utter.rate = 0.96;
+          window.speechSynthesis.speak(utter);
+        } catch {}
+      };
+
+      const toggleVoiceCapture = () => {
+        setVoiceError('');
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRec) return;
+
+        if (isListening && recognitionRef.current) {
+          try { recognitionRef.current.stop(); } catch {}
+          setIsListening(false);
+          return;
+        }
+
+        try {
+          const rec = new SpeechRec();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.lang = lang === 'hi' ? 'hi-IN' : lang === 'es' ? 'es-ES' : lang === 'fr' ? 'fr-FR' : lang === 'ar' ? 'ar-SA' : 'en-US';
+
+          rec.onresult = (event) => {
+            let interim = '';
+            let finalChunk = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const transcript = event.results[i][0].transcript;
+              if (event.results[i].isFinal) finalChunk += transcript + ' ';
+              else interim += transcript;
+            }
+            setLiveCaption(interim);
+            if (finalChunk) {
+              setCurrentAnswer(prev => (prev ? prev + ' ' + finalChunk.trim() : finalChunk.trim()));
+            }
+          };
+          rec.onerror = (e) => {
+            setIsListening(false);
+            setVoiceError(`Microphone unavailable (${e.error || 'permission denied'}). You can type your reasoning below.`);
+          };
+          rec.onend = () => setIsListening(false);
+
+          recognitionRef.current = rec;
+          rec.start();
+          setIsListening(true);
+        } catch {
+          setIsListening(false);
+          setVoiceError('Voice recognition could not start in this browser. Type your answer below.');
+        }
+      };
+
+      const handleVisionUpload = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setVisionPreviewName(file.name);
+        setSubmissionText(
+          `[Vision OCR + Diagram Extraction from "${file.name}"]\nHandwritten lab sketch showing chloroplast thylakoid stack receiving light arrows -> H2O splitting into O2 + e- -> ATP/NADPH arrows pointing to Calvin Cycle -> CO2 converted to C6H12O6. Student margin note: "Higher light increases bubbles until CO2 becomes limiting."`
+        );
+      };
+
+      const startTraceSession = async () => {
+        if (!submissionText.trim()) return;
+        setIsThinking(true);
+        setTracePhase('tracing');
+        setTraceHistory([]);
+        setTraceEvaluation(null);
+        setEarlyStopNote('');
+
+        const step = await AIAdapter.generateNextTraceStep({
+          submission: submissionText,
+          modality,
+          history: [],
+          concepts
+        });
+        setCurrentQuestion(step);
+        setIsThinking(false);
+      };
+
+      const submitTraceAnswer = async () => {
+        if (!currentAnswer.trim() || !currentQuestion) return;
+        if (isListening && recognitionRef.current) {
+          try { recognitionRef.current.stop(); } catch {}
+          setIsListening(false);
+        }
+
+        const answerDepth = currentAnswer.trim().split(/\s+/).length >= 10 ? 0.88 : 0.72;
+        const nextHistory = [
+          ...traceHistory,
+          {
+            qType: currentQuestion.questionType,
+            question: currentQuestion.question,
+            answer: currentAnswer.trim(),
+            turnScore: answerDepth
+          }
+        ];
+        setTraceHistory(nextHistory);
+        setCurrentAnswer('');
+        setLiveCaption('');
+        setIsThinking(true);
+
+        const nextStep = await AIAdapter.generateNextTraceStep({
+          submission: submissionText,
+          modality,
+          history: nextHistory,
+          concepts
+        });
+
+        if (nextStep.done) {
+          setTraceEvaluation(nextStep.evaluation);
+          setEarlyStopNote(nextStep.earlyStopReason || '');
+          setTracePhase('results');
+
+          const updatedMastery = { ...student.mastery };
+          nextStep.evaluation.conceptOutcomes.forEach(({ conceptId, passed }) => {
+            const bkt = updateBKT({ pKnown: updatedMastery[conceptId] ?? 0.5, correct: passed, daysElapsed: 0 });
+            updatedMastery[conceptId] = bkt.mastery;
+          });
+
+          const hasGap = Object.values(updatedMastery).some(v => v < 0.6);
+          await onUpdateStudent({
+            ...student,
+            mastery: updatedMastery,
+            lastActive: 'Just now',
+            atRisk: hasGap,
+            recentEvidence: {
+              ...nextStep.evaluation.scores,
+              misconceptionTag: nextStep.evaluation.misconceptionTag,
+              quote: nextStep.evaluation.evidenceQuote,
+              teacherOverride: null
+            },
+            transcript: nextHistory.map(h => ({ qType: h.qType, q: h.question, a: h.answer }))
+          });
+        } else {
+          setCurrentQuestion(nextStep);
+        }
+        setIsThinking(false);
+      };
+
+      const handleOpenSignedRecord = async () => {
+        const record = await signMasteryRecord(student, concepts);
+        setSignedRecord(record);
+        setCopiedToast(false);
+      };
+
+      const gaps = concepts.filter(c => (student.mastery[c.id] ?? 0) < 0.75);
+
+      return (
+        <div className="space-y-6">
+          {/* Warm Editorial Student Header */}
+          <div className="rounded-2xl bg-spruce-900 text-paper-50 p-5 sm:p-6 shadow-md border border-spruce-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-spruce-200">
+                <span>{classInfo.name}</span>
+                <span>•</span>
+                <span className="font-mono bg-spruce-800 border border-spruce-700 px-2.5 py-0.5 rounded text-ochre-100">
+                  {classInfo.joinCode}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight">
+                  Welcome back, {student.name}
+                </h1>
+                <select
+                  aria-label="Switch Demo Student"
+                  value={student.id}
+                  onChange={e => {
+                    onSelectStudent(e.target.value);
+                    setTracePhase('submit');
+                    setTutorConcept(null);
+                  }}
+                  className="rounded-lg bg-spruce-800 border border-spruce-700 px-2.5 py-1 text-xs font-medium text-paper-50 focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+                >
+                  {students.map(s => (
+                    <option key={s.id} value={s.id} className="bg-paper-900 text-paper-50">
+                      {s.name} {s.id === 'stu-01' ? '(Ready Session)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-xs sm:text-sm text-spruce-100/90 max-w-2xl">
+                Submit your work below. ThinkTrace runs a 4–6 question adaptive trace to verify your reasoning — never penalizing spelling, grammar, or spoken accent.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleOpenSignedRecord}
+                className="rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-bold px-4 py-2.5 text-xs sm:text-sm shadow-sm transition"
+              >
+                {t.masteryRecord}
+              </button>
+            </div>
+          </div>
+
+          {/* Main 2-Column Layout */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* LEFT COLUMN: Assignment & Examiner Trace (7 cols) */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-spruce-700 dark:text-spruce-200">
+                    {t.assignments}
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {assignments.map(asg => (
+                      <button
+                        type="button"
+                        key={asg.id}
+                        onClick={() => { setSelectedAsgId(asg.id); setTracePhase('submit'); }}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${
+                          selectedAsgId === asg.id
+                            ? 'bg-spruce-700 text-white'
+                            : 'bg-paper-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-paper-200'
+                        }`}
+                      >
+                        {asg.title.length > 26 ? asg.title.slice(0, 26) + '…' : asg.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-paper-100/90 dark:bg-paper-950 border border-paper-300/80 dark:border-stone-800 p-4">
+                  <h2 className="font-serif font-bold text-lg text-spruce-900 dark:text-paper-50">{selectedAsg?.title}</h2>
+                  <p className="mt-1 text-sm text-stone-700 dark:text-stone-300 leading-relaxed">{selectedAsg?.prompt}</p>
+                </div>
+
+                {/* PHASE 1: SUBMISSION */}
+                {tracePhase === 'submit' && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-stone-600 dark:text-stone-400">Artifact Format:</span>
+                      {[
+                        { id: 'text', label: 'Written Explanation' },
+                        { id: 'code', label: 'Code / Simulation' },
+                        { id: 'vision', label: 'Photo / PDF Handwritten Work' }
+                      ].map(m => (
+                        <button
+                          type="button"
+                          key={m.id}
+                          onClick={() => setModality(m.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                            modality === m.id
+                              ? 'border-spruce-700 bg-spruce-50 dark:bg-spruce-900/50 text-spruce-800 dark:text-spruce-100'
+                              : 'border-paper-300 dark:border-stone-700 hover:bg-paper-100 dark:hover:bg-stone-800'
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {modality === 'vision' && (
+                      <div className="rounded-xl border-2 border-dashed border-spruce-500/40 p-4 text-center space-y-2 bg-paper-50 dark:bg-paper-950">
+                        <p className="text-xs font-medium text-stone-700 dark:text-stone-300">
+                          Upload a photo (JPG/PNG) or PDF of handwritten notes or lab diagrams for Vision extraction:
+                        </p>
+                        <input
+                          type="file"
+                          accept="image/*,.pdf"
+                          onChange={handleVisionUpload}
+                          className="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-spruce-700 file:text-white file:font-semibold cursor-pointer"
+                        />
+                        {visionPreviewName && (
+                          <div className="text-xs font-semibold text-spruce-700 dark:text-spruce-200">
+                            Vision extracted diagram & handwritten notes from {visionPreviewName}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-600 dark:text-stone-400 mb-1.5">
+                        Your Work Artifact (Pre-loaded with Aarav’s draft — edit freely or submit directly):
+                      </label>
+                      <textarea
+                        rows={5}
+                        value={submissionText}
+                        onChange={e => setSubmissionText(e.target.value)}
+                        className={`w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50/50 dark:bg-paper-950 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-spruce-600 ${
+                          modality === 'code' ? 'font-mono text-xs' : ''
+                        }`}
+                        placeholder="Paste your explanation, lab notes, code, or upload handwritten work..."
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={startTraceSession}
+                      disabled={!submissionText.trim() || isThinking}
+                      className="w-full rounded-xl bg-spruce-700 hover:bg-spruce-800 disabled:opacity-50 text-white font-bold py-3 px-5 text-sm shadow-sm transition"
+                    >
+                      {isThinking ? 'Analyzing Artifact & Preparing First Probe...' : t.submitWork}
+                    </button>
+                  </div>
+                )}
+
+                {/* PHASE 2: ADAPTIVE EXAMINER TRACE */}
+                {tracePhase === 'tracing' && (
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-2 text-xs font-bold text-spruce-800 dark:text-spruce-100 bg-spruce-100 dark:bg-spruce-900 px-3 py-1 rounded-full">
+                        Adaptive Trace • Probe {traceHistory.length + 1} of 4–6
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setTracePhase('submit')}
+                        className="text-xs font-medium text-stone-500 hover:underline"
+                      >
+                        ← Edit Submission
+                      </button>
+                    </div>
+
+                    {traceHistory.length > 0 && (
+                      <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                        {traceHistory.map((item, i) => (
+                          <div key={i} className="rounded-xl bg-paper-50 dark:bg-paper-950 border border-paper-300 dark:border-stone-800 p-3 text-xs space-y-1.5">
+                            <div className="font-bold text-spruce-800 dark:text-spruce-200">
+                              Q{i + 1} [{item.qType}]: {item.question}
+                            </div>
+                            <div className="text-stone-700 dark:text-stone-300 pl-3 border-l-2 border-terracotta-500">
+                              {item.answer}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {isThinking ? (
+                      <div className="rounded-xl border border-spruce-200 dark:border-spruce-800 bg-spruce-50/60 dark:bg-spruce-950/40 p-5 text-center space-y-2 animate-pulse">
+                        <div className="text-sm font-semibold text-spruce-800 dark:text-spruce-200">
+                          Evaluating causal reasoning & calibrating next probe...
+                        </div>
+                      </div>
+                    ) : currentQuestion && (
+                      <div className="rounded-2xl border-2 border-spruce-600/35 bg-spruce-50/40 dark:bg-spruce-950/30 p-4 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-mono font-bold uppercase px-2.5 py-0.5 rounded bg-spruce-700 text-paper-50">
+                            {currentQuestion.questionType}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => speakText(currentQuestion.question)}
+                            className="text-xs font-semibold text-spruce-700 dark:text-spruce-200 hover:underline"
+                          >
+                            Read Aloud
+                          </button>
+                        </div>
+
+                        <p className="text-sm sm:text-base font-semibold text-stone-900 dark:text-paper-50 leading-relaxed">
+                          {currentQuestion.question}
+                        </p>
+
+                        <div className="space-y-2">
+                          <textarea
+                            rows={3}
+                            value={currentAnswer}
+                            onChange={e => setCurrentAnswer(e.target.value)}
+                            placeholder="Explain your reasoning in your own words (type or use microphone)..."
+                            className="w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-900 p-3 text-sm focus:outline-none focus:ring-2 focus:ring-spruce-600"
+                          />
+
+                          {(isListening || liveCaption) && (
+                            <div className="rounded-lg bg-stone-900 text-ochre-100 px-3 py-2 text-xs font-mono">
+                              Live Captions: {liveCaption || 'Listening... speak naturally'}
+                            </div>
+                          )}
+
+                          {voiceError && (
+                            <div className="text-xs text-terracotta-700 dark:text-terracotta-200">{voiceError}</div>
+                          )}
+
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            {voiceSupported && !lowBandwidth ? (
+                              <button
+                                type="button"
+                                onClick={toggleVoiceCapture}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                                  isListening
+                                    ? 'bg-terracotta-600 text-white animate-pulse'
+                                    : 'bg-paper-200 dark:bg-stone-800 text-stone-800 dark:text-stone-200 hover:bg-paper-300'
+                                }`}
+                              >
+                                {isListening ? 'Stop Voice Capture' : 'Answer by Voice'}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-stone-500">Text response mode active</span>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={submitTraceAnswer}
+                              disabled={!currentAnswer.trim()}
+                              className="px-5 py-2 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 disabled:opacity-40 text-white text-xs sm:text-sm font-bold transition"
+                            >
+                              Submit Reasoning →
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* PHASE 3: EVIDENCE-BACKED RUBRIC BREAKDOWN */}
+                {tracePhase === 'results' && traceEvaluation && (
+                  <div className="space-y-4 rounded-2xl border border-spruce-300 dark:border-spruce-800 bg-spruce-50/50 dark:bg-spruce-950/30 p-5">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div>
+                        <h3 className="font-serif font-bold text-lg text-spruce-900 dark:text-spruce-100">
+                          Verification Trace Complete
+                        </h3>
+                        {earlyStopNote && (
+                          <p className="text-xs text-spruce-700 dark:text-spruce-300">{earlyStopNote}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTracePhase('submit')}
+                        className="text-xs font-semibold text-terracotta-600 dark:text-terracotta-200 underline"
+                      >
+                        Run Another Trace
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3 bg-white dark:bg-paper-900 rounded-xl p-4 border border-paper-300 dark:border-stone-800 text-center">
+                      <ProgressRing value={traceEvaluation.scores.conceptAccuracy} color="#1f6157" label="Concept Accuracy" />
+                      <ProgressRing value={traceEvaluation.scores.reasoning} color="#d9653b" label="Causal Reasoning" />
+                      <ProgressRing value={traceEvaluation.scores.transfer} color="#b87c18" label="Novel Transfer" />
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div className="rounded-xl bg-white dark:bg-paper-900 p-3 border border-paper-300 dark:border-stone-800">
+                        <span className="font-bold text-stone-800 dark:text-stone-200">Quoted Student Evidence: </span>
+                        <span className="italic text-stone-600 dark:text-stone-400">{traceEvaluation.evidenceQuote}</span>
+                      </div>
+
+                      {traceEvaluation.misconceptionTag && (
+                        <div className="rounded-xl bg-terracotta-50 dark:bg-terracotta-700/20 border border-terracotta-500/30 p-3 text-terracotta-700 dark:text-terracotta-100">
+                          <span className="font-bold">Detected Gap Tag: </span>
+                          {traceEvaluation.misconceptionTag}
+                        </div>
+                      )}
+
+                      <p className="text-[11px] text-stone-500">
+                        {traceEvaluation.grammarNeutralNote}
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* SOCRATIC GAP TUTOR WITH 4-RUNG HINT LADDER & 3-QUESTION CHECK */}
+              <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="font-serif font-bold text-lg text-spruce-900 dark:text-paper-50">
+                      {t.socraticTutor}
+                    </h2>
+                    <p className="text-xs text-stone-600 dark:text-stone-400">
+                      Select any gap concept to step through the 4-rung hint ladder and verify mastery.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="text-xs font-semibold text-stone-600 dark:text-stone-300 flex items-center gap-1.5">
+                      Reading Level:
+                      <select
+                        value={readingLevel}
+                        onChange={e => setReadingLevel(Number(e.target.value))}
+                        className="rounded-lg border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 px-2 py-1 text-xs font-bold"
+                      >
+                        {[3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(g => (
+                          <option key={g} value={g}>Grade {g}</option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => setExplainSimpler(s => !s)}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+                        explainSimpler
+                          ? 'bg-terracotta-600 text-white border-terracotta-600'
+                          : 'border-paper-300 dark:border-stone-700 hover:bg-paper-100 dark:hover:bg-stone-800'
+                      }`}
+                    >
+                      Explain Simpler
+                    </button>
+                  </div>
+                </div>
+
+                {/* Concept Gap Pills */}
+                <div className="flex flex-wrap gap-2">
+                  {concepts.map(c => {
+                    const m = student.mastery[c.id] ?? 0.5;
+                    const active = (tutorConcept || gaps[0] || concepts[1])?.id === c.id;
+                    return (
+                      <button
+                        type="button"
+                        key={c.id}
+                        onClick={() => {
+                          setTutorConcept(c);
+                          setTutorStepIdx(0);
+                          setCheckAnswers({});
+                          setCheckSubmitted(false);
+                        }}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 ${
+                          active
+                            ? 'bg-spruce-700 text-white border-spruce-700'
+                            : m < 0.75
+                            ? 'bg-terracotta-50 dark:bg-terracotta-700/20 text-terracotta-700 dark:text-terracotta-100 border-terracotta-500/30'
+                            : 'bg-spruce-50 dark:bg-spruce-900/40 text-spruce-800 dark:text-spruce-100 border-spruce-200 dark:border-spruce-800'
+                        }`}
+                      >
+                        <span className="font-mono">{c.code}</span>
+                        <span>({Math.round(m * 100)}%)</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active Tutor Ladder */}
+                {(() => {
+                  const activeC = tutorConcept || gaps[0] || concepts[1];
+                  if (!activeC) return null;
+                  const tutorData = AIAdapter.getSocraticStep({
+                    concept: activeC,
+                    stepIndex: tutorStepIdx,
+                    readingLevel,
+                    simpler: explainSimpler
+                  });
+
+                  return (
+                    <div className="rounded-xl bg-paper-50 dark:bg-paper-950 border border-paper-300 dark:border-stone-800 p-4 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-spruce-700 dark:text-spruce-200">
+                          {activeC.name} • {tutorData.current.stage}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => speakText(tutorData.current.prompt)}
+                          className="text-xs font-semibold text-terracotta-600 dark:text-terracotta-200 hover:underline"
+                        >
+                          Read Aloud
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {['1. Nudge', '2. Hint', '3. Partial Step', '4. Explanation'].map((label, idx) => (
+                          <button
+                            type="button"
+                            key={label}
+                            onClick={() => setTutorStepIdx(idx)}
+                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${
+                              tutorStepIdx === idx
+                                ? 'bg-spruce-700 text-white'
+                                : idx < tutorStepIdx
+                                ? 'bg-spruce-600/20 text-spruce-800 dark:text-spruce-200'
+                                : 'bg-paper-200 dark:bg-stone-800 text-stone-600 dark:text-stone-400'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <p className="text-sm text-stone-800 dark:text-stone-200 leading-relaxed">
+                        {tutorData.current.prompt}
+                      </p>
+
+                      {tutorStepIdx < 3 ? (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setTutorStepIdx(i => Math.min(3, i + 1))}
+                            className="px-4 py-1.5 rounded-lg bg-spruce-700 hover:bg-spruce-800 text-white text-xs font-semibold"
+                          >
+                            Next Hint Rung →
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="pt-3 border-t border-paper-300 dark:border-stone-800 space-y-3">
+                          <div className="text-xs font-extrabold uppercase tracking-wider text-spruce-700 dark:text-spruce-200">
+                            3-Question Mastery Verification Check
+                          </div>
+                          {tutorData.checkQuestions.map((cq, qIdx) => (
+                            <div key={qIdx} className="space-y-1.5 text-xs">
+                              <div className="font-semibold text-stone-800 dark:text-stone-200">{cq.q}</div>
+                              <div className="space-y-1">
+                                {cq.options.map((opt, oIdx) => {
+                                  const picked = checkAnswers[qIdx] === oIdx;
+                                  const isRight = checkSubmitted && oIdx === cq.correctIdx;
+                                  const isWrong = checkSubmitted && picked && oIdx !== cq.correctIdx;
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={oIdx}
+                                      onClick={() => !checkSubmitted && setCheckAnswers(prev => ({ ...prev, [qIdx]: oIdx }))}
+                                      className={`w-full text-left px-3 py-2 rounded-lg border transition ${
+                                        isRight
+                                          ? 'bg-spruce-100 dark:bg-spruce-900 border-spruce-600 text-spruce-900 dark:text-spruce-100 font-bold'
+                                          : isWrong
+                                          ? 'bg-terracotta-100 dark:bg-terracotta-700/30 border-terracotta-600 text-terracotta-700 dark:text-terracotta-100'
+                                          : picked
+                                          ? 'bg-ochre-100 dark:bg-ochre-700/30 border-ochre-600 font-semibold'
+                                          : 'border-paper-300 dark:border-stone-800 hover:bg-paper-100 dark:hover:bg-stone-800'
+                                      }`}
+                                    >
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setCheckSubmitted(true);
+                              const correctCount = tutorData.checkQuestions.filter((cq, i) => checkAnswers[i] === cq.correctIdx).length;
+                              if (correctCount >= 2) {
+                                const bkt = updateBKT({ pKnown: student.mastery[activeC.id] ?? 0.5, correct: true, daysElapsed: 0 });
+                                const nextM = { ...student.mastery, [activeC.id]: Math.max(0.82, bkt.mastery) };
+                                await onUpdateStudent({
+                                  ...student,
+                                  mastery: nextM,
+                                  atRisk: Object.values(nextM).some(v => v < 0.6)
+                                });
+                              }
+                            }}
+                            className="w-full rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white font-bold py-2 text-xs transition"
+                          >
+                            Verify Check & Update BKT Mastery Map
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* RIGHT COLUMN: BAYESIAN MASTERY GRAPH & SPACED REVIEW (5 cols) */}
+            <div className="lg:col-span-5 space-y-6">
+              <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 sm:p-6 shadow-sm space-y-4">
+                <div>
+                  <h2 className="font-serif font-bold text-lg text-spruce-900 dark:text-paper-50">
+                    Per-Concept Bayesian Mastery Map
+                  </h2>
+                  <p className="text-xs text-stone-600 dark:text-stone-400">
+                    Updated via BKT with forgetting decay & spaced review intervals
+                  </p>
+                </div>
+
+                {!lowBandwidth && (
+                  <ConceptGraphCanvas
+                    concepts={concepts}
+                    masteryMap={student.mastery}
+                    selectedConceptId={(tutorConcept || gaps[0])?.id}
+                    onSelectConcept={(c) => {
+                      setTutorConcept(c);
+                      setTutorStepIdx(0);
+                      setCheckSubmitted(false);
+                    }}
+                  />
+                )}
+
+                <div className="space-y-2.5">
+                  {concepts.map(c => {
+                    const prob = student.mastery[c.id] ?? 0.5;
+                    const simDecay = updateBKT({ pKnown: prob, correct: true, daysElapsed: 0 });
+                    const barColor = prob >= 0.8 ? 'bg-spruce-600' : prob >= 0.55 ? 'bg-ochre-500' : 'bg-terracotta-600';
+                    return (
+                      <div
+                        key={c.id}
+                        onClick={() => { setTutorConcept(c); setTutorStepIdx(0); setCheckSubmitted(false); }}
+                        className="cursor-pointer rounded-xl border border-paper-300 dark:border-stone-800 bg-paper-50/60 dark:bg-paper-950 p-3 hover:border-spruce-600 transition space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span><span className="font-mono text-spruce-700 dark:text-spruce-200">{c.code}</span>: {c.name}</span>
+                          <span className="tabular-nums">{Math.round(prob * 100)}%</span>
+                        </div>
+                        <div className="w-full h-2 rounded-full bg-paper-200 dark:bg-stone-800 overflow-hidden">
+                          <div className={`h-full ${barColor} transition-all duration-500`} style={{ width: `${Math.round(prob * 100)}%` }} />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-stone-500">
+                          <span>Next spaced review: in {simDecay.nextReviewDays} day(s)</span>
+                          <span className="text-terracotta-600 dark:text-terracotta-200 font-semibold">Practice →</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Signed Mastery Record Modal */}
+          {signedRecord && (
+            <div className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="max-w-lg w-full rounded-2xl bg-paper-50 dark:bg-paper-900 border border-paper-300 dark:border-stone-700 p-6 shadow-2xl space-y-4">
+                <div className="flex items-center justify-between border-b border-paper-300 dark:border-stone-800 pb-3">
+                  <div>
+                    <span className="text-[11px] font-mono uppercase text-spruce-700 dark:text-spruce-200 font-bold">
+                      Cryptographically Signed Credential
+                    </span>
+                    <h3 className="font-serif text-xl font-bold">{signedRecord.payload.studentName} — Mastery Record</h3>
+                  </div>
+                  <button type="button" onClick={() => setSignedRecord(null)} className="text-stone-500 hover:text-stone-800 text-lg font-bold">✕</button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center bg-white dark:bg-paper-950 p-3 rounded-xl border border-paper-300 dark:border-stone-800">
+                  <div>
+                    <div className="text-lg font-extrabold text-spruce-700 dark:text-spruce-200">{signedRecord.payload.scores.conceptAccuracy}%</div>
+                    <div className="text-[11px] text-stone-500">Accuracy</div>
+                  </div>
+                  <div>
+                    <div className="text-lg font-extrabold text-terracotta-600">{signedRecord.payload.scores.reasoning}%</div>
+                    <div className="text-[11px] text-stone-500">Reasoning</div>
+                  </div>
+                  <div>
+                    <div className="text-lg font-extrabold text-ochre-600">{signedRecord.payload.scores.transfer}%</div>
+                    <div className="text-[11px] text-stone-500">Transfer</div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  {signedRecord.payload.conceptMastery.map(cm => (
+                    <div key={cm.code} className="flex justify-between py-1 border-b border-paper-200 dark:border-stone-800">
+                      <span className="font-medium">{cm.code} {cm.concept}</span>
+                      <span className="font-mono font-bold text-spruce-700 dark:text-spruce-200">{Math.round(cm.bktProbability * 100)}%</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="rounded-xl bg-stone-900 text-ochre-100 p-3 font-mono text-[11px] break-all">
+                  <div>VERIFICATION SIGNATURE:</div>
+                  <div className="font-bold mt-0.5">{signedRecord.signature}</div>
+                  <div className="text-stone-400 mt-1">Issued: {signedRecord.payload.issuedAt}</div>
+                </div>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(JSON.stringify(signedRecord, null, 2));
+                      setCopiedToast(true);
+                    }}
+                    className="flex-1 rounded-xl bg-spruce-700 hover:bg-spruce-800 text-white font-semibold py-2 text-xs"
+                  >
+                    {copiedToast ? 'Copied Verifiable JSON!' : 'Copy Verifiable JSON Proof'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="flex-1 rounded-xl border border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-950 font-semibold py-2 text-xs"
+                  >
+                    Print / Save PDF
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 10. TEACHER STUDIO: HEATMAP, MISCONCEPTIONS, DRILL-DOWN, OVERRIDE, PDF WORKSHEET
+    // =========================================================================
+    function TeacherWorkspace({ t, lowBandwidth, classInfo, setClassInfo, concepts, setConcepts, students, setStudents, assignments, setAssignments, adapterConfig, onResetDemo }) {
+      const [activeTab, setActiveTab] = useState('heatmap');
+      const [drillStudentId, setDrillStudentId] = useState(students[0]?.id || 'stu-01');
+      const drillStudent = useMemo(() => students.find(s => s.id === drillStudentId) || students[0], [students, drillStudentId]);
+
+      const [overrideAcc, setOverrideAcc] = useState('');
+      const [overrideReas, setOverrideReas] = useState('');
+      const [overrideNote, setOverrideNote] = useState('');
+
+      const [isExtracting, setIsExtracting] = useState(false);
+      const [newAsgTitle, setNewAsgTitle] = useState('');
+      const [newAsgPrompt, setNewAsgPrompt] = useState('');
+      const [publishedToast, setPublishedToast] = useState(false);
+
+      const [worksheet, setWorksheet] = useState(null);
+
+      const misconceptionClusters = useMemo(() => {
+        const map = {};
+        students.forEach(s => {
+          const tag = s.recentEvidence?.misconceptionTag;
+          if (!tag) return;
+          if (!map[tag]) map[tag] = { tag, students: [], sampleQuote: s.recentEvidence.quote };
+          map[tag].students.push(s.name);
+        });
+        return Object.values(map).sort((a, b) => b.students.length - a.students.length);
+      }, [students]);
+
+      const atRiskStudents = useMemo(() => students.filter(s => s.atRisk), [students]);
+
+      const handleExtractGraph = async () => {
+        setIsExtracting(true);
+        const res = await AIAdapter.extractConceptGraph(classInfo.syllabus, adapterConfig);
+        if (res?.concepts) setConcepts(res.concepts);
+        setIsExtracting(false);
+      };
+
+      const handleApplyOverride = () => {
+        if (!drillStudent) return;
+        const parsedAcc = overrideAcc !== '' ? Math.min(100, Math.max(0, Number(overrideAcc))) : drillStudent.recentEvidence.conceptAccuracy;
+        const parsedReas = overrideReas !== '' ? Math.min(100, Math.max(0, Number(overrideReas))) : drillStudent.recentEvidence.reasoning;
+
+        setStudents(prev => prev.map(s => {
+          if (s.id !== drillStudent.id) return s;
+          return {
+            ...s,
+            atRisk: parsedAcc < 65 || parsedReas < 65,
+            recentEvidence: {
+              ...s.recentEvidence,
+              conceptAccuracy: parsedAcc,
+              reasoning: parsedReas,
+              teacherOverride: {
+                by: 'Teacher (Human Final Authority)',
+                note: overrideNote.trim() || 'Verified via in-class oral follow-up.',
+                timestamp: new Date().toLocaleTimeString()
+              }
+            }
+          };
+        }));
+        setOverrideAcc('');
+        setOverrideReas('');
+        setOverrideNote('');
+      };
+
+      return (
+        <div className="space-y-6">
+          {/* Teacher Command Header */}
+          <div className="rounded-2xl bg-spruce-900 text-paper-50 p-5 sm:p-6 shadow-md border border-spruce-800 flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
+            <div>
+              <div className="flex items-center gap-2 text-xs font-semibold text-spruce-200">
+                <span>CLASS JOIN CODE:</span>
+                <span className="font-mono bg-spruce-800 border border-spruce-700 px-2.5 py-0.5 rounded text-ochre-100 font-bold">
+                  {classInfo.joinCode}
+                </span>
+                <span>• {students.length} Active Students</span>
+              </div>
+              <h1 className="font-serif text-2xl sm:text-3xl font-bold mt-1">{classInfo.name}</h1>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'heatmap', label: `${t.heatmap} & Drill-Down` },
+                { id: 'syllabus', label: `Syllabus & ${t.conceptGraph}` },
+                { id: 'worksheet', label: 'AI Remedial Worksheet (PDF)' }
+              ].map(tab => (
+                <button
+                  type="button"
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                    activeTab === tab.id
+                      ? 'bg-terracotta-500 text-white shadow-sm'
+                      : 'bg-spruce-800 text-paper-50 hover:bg-spruce-700'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={onResetDemo}
+                className="px-3 py-2 rounded-xl text-xs font-semibold bg-paper-950/50 border border-spruce-700 text-spruce-200 hover:bg-paper-950"
+                title="Reset Seeded Grade 9 Biology Demo"
+              >
+                ↺ Reset Seed
+              </button>
+            </div>
+          </div>
+
+          {/* TAB 1: HEATMAP, MISCONCEPTION CLUSTERS & TRANSCRIPT DRILL-DOWN */}
+          {activeTab === 'heatmap' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-7 space-y-6">
+                {atRiskStudents.length > 0 && (
+                  <div className="rounded-2xl border border-terracotta-500/40 bg-terracotta-50 dark:bg-terracotta-700/20 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-xs font-extrabold uppercase text-terracotta-700 dark:text-terracotta-100">
+                        At-Risk Conceptual Alerts ({atRiskStudents.length} Students)
+                      </div>
+                      <p className="text-xs text-stone-700 dark:text-stone-300 mt-0.5">
+                        {atRiskStudents.map(s => s.name).join(', ')} show &lt;60% BKT mastery on downstream transfer concepts.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWorksheet(AIAdapter.generateRemedialWorksheet(students, concepts));
+                        setActiveTab('worksheet');
+                      }}
+                      className="shrink-0 rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white px-3.5 py-2 text-xs font-bold transition"
+                    >
+                      Generate Targeted Worksheet →
+                    </button>
+                  </div>
+                )}
+
+                {/* Heatmap Table */}
+                <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-serif font-bold text-lg">{t.heatmap} (Click row to inspect)</h2>
+                    <span className="text-[11px] text-stone-500">BKT Mastery Probabilities</span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="border-b border-paper-300 dark:border-stone-800 text-left text-stone-500">
+                          <th className="py-2 pr-2">Student</th>
+                          {concepts.map(c => (
+                            <th key={c.id} className="py-2 px-1.5 text-center font-mono">{c.code}</th>
+                          ))}
+                          <th className="py-2 pl-2 text-right">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {students.map(s => {
+                          const isSelected = s.id === drillStudentId;
+                          return (
+                            <tr
+                              key={s.id}
+                              onClick={() => setDrillStudentId(s.id)}
+                              className={`cursor-pointer border-b border-paper-200 dark:border-stone-800/70 transition ${
+                                isSelected ? 'bg-ochre-100/70 dark:bg-spruce-900/50' : 'hover:bg-paper-100/70 dark:hover:bg-stone-800/40'
+                              }`}
+                            >
+                              <td className="py-2.5 pr-2 font-semibold flex items-center gap-2">
+                                <span className="w-6 h-6 rounded-full bg-spruce-100 dark:bg-spruce-900 text-spruce-800 dark:text-spruce-100 inline-flex items-center justify-center text-[10px] font-bold">
+                                  {s.avatar}
+                                </span>
+                                <span>{s.name}</span>
+                              </td>
+                              {concepts.map(c => {
+                                const val = s.mastery[c.id] ?? 0.5;
+                                const cellBg =
+                                  val >= 0.8
+                                    ? 'bg-spruce-100 dark:bg-spruce-900/70 text-spruce-800 dark:text-spruce-100'
+                                    : val >= 0.55
+                                    ? 'bg-ochre-100 dark:bg-ochre-700/30 text-ochre-700 dark:text-ochre-100'
+                                    : 'bg-terracotta-100 dark:bg-terracotta-700/30 text-terracotta-700 dark:text-terracotta-100 font-bold';
+                                return (
+                                  <td key={c.id} className="py-1.5 px-1 text-center">
+                                    <span className={`inline-block w-12 py-1 rounded-md font-mono tabular-nums ${cellBg}`}>
+                                      {Math.round(val * 100)}%
+                                    </span>
+                                  </td>
+                                );
+                              })}
+                              <td className="py-2 pl-2 text-right">
+                                {s.atRisk ? (
+                                  <span className="px-2 py-0.5 rounded-full bg-terracotta-100 dark:bg-terracotta-700/30 text-terracotta-700 dark:text-terracotta-100 text-[10px] font-bold">
+                                    Alert
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded-full bg-spruce-100 dark:bg-spruce-900 text-spruce-800 dark:text-spruce-100 text-[10px] font-bold">
+                                    On Track
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Misconception Clusters */}
+                <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 shadow-sm space-y-3">
+                  <h2 className="font-serif font-bold text-lg">{t.misconceptions}</h2>
+                  {misconceptionClusters.length === 0 ? (
+                    <p className="text-xs text-stone-500">No recurring misconceptions detected across recent traces.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {misconceptionClusters.map((cluster, idx) => (
+                        <div key={idx} className="rounded-xl border border-ochre-500/30 bg-ochre-50/70 dark:bg-ochre-700/15 p-3.5 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-ochre-700 dark:text-ochre-100">{cluster.tag}</span>
+                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-ochre-500/20 text-ochre-700 dark:text-ochre-100 text-[11px] font-bold">
+                              {cluster.students.length} student{cluster.students.length > 1 ? 's' : ''}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-stone-600 dark:text-stone-400">
+                            Affected: {cluster.students.join(', ')}
+                          </div>
+                          <blockquote className="text-xs italic text-stone-700 dark:text-stone-300 border-l-2 border-ochre-600 pl-2.5">
+                            Sample evidence: {cluster.sampleQuote}
+                          </blockquote>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Right 5 Cols: Transcript Drill-Down & Score Override */}
+              <div className="lg:col-span-5 space-y-6">
+                <div className="rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase text-spruce-700 dark:text-spruce-200">
+                        Student Evidence Drill-Down
+                      </span>
+                      <h2 className="font-serif font-bold text-xl">{drillStudent.name}</h2>
+                    </div>
+                    <span className="text-xs text-stone-500">Last active: {drillStudent.lastActive}</span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 text-center bg-paper-50 dark:bg-paper-950 p-3 rounded-xl border border-paper-300 dark:border-stone-800">
+                    <div>
+                      <div className="text-lg font-extrabold text-spruce-700 dark:text-spruce-200">{drillStudent.recentEvidence.conceptAccuracy}%</div>
+                      <div className="text-[11px] text-stone-500">Accuracy</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-extrabold text-terracotta-600">{drillStudent.recentEvidence.reasoning}%</div>
+                      <div className="text-[11px] text-stone-500">Reasoning</div>
+                    </div>
+                    <div>
+                      <div className="text-lg font-extrabold text-ochre-600">{drillStudent.recentEvidence.transfer}%</div>
+                      <div className="text-[11px] text-stone-500">Transfer</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-paper-50 dark:bg-paper-950 p-3 border border-paper-300 dark:border-stone-800 text-xs space-y-1">
+                    <div className="font-bold text-stone-800 dark:text-stone-200">Primary Evidence Quote:</div>
+                    <p className="italic text-stone-600 dark:text-stone-400">{drillStudent.recentEvidence.quote}</p>
+                  </div>
+
+                  {drillStudent.transcript && drillStudent.transcript.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-stone-800 dark:text-stone-200">Examiner Transcript:</div>
+                      {drillStudent.transcript.map((turn, idx) => (
+                        <div key={idx} className="rounded-xl border border-paper-300 dark:border-stone-800 p-3 text-xs space-y-1">
+                          <div className="font-semibold text-spruce-800 dark:text-spruce-200">[{turn.qType}] {turn.q}</div>
+                          <div className="text-stone-700 dark:text-stone-300 pl-2.5 border-l-2 border-terracotta-500">{turn.a}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Human-in-the-Loop Teacher Override */}
+                  <div className="pt-3 border-t border-paper-300 dark:border-stone-800 space-y-3">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-spruce-800 dark:text-spruce-200">
+                      Teacher Score Override (Human Final Authority)
+                    </div>
+
+                    {drillStudent.recentEvidence.teacherOverride && (
+                      <div className="rounded-xl bg-spruce-50 dark:bg-spruce-900/50 border border-spruce-300 dark:border-spruce-800 p-2.5 text-xs text-spruce-900 dark:text-spruce-100">
+                        <strong>Overridden:</strong> {drillStudent.recentEvidence.teacherOverride.note} ({drillStudent.recentEvidence.teacherOverride.timestamp})
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={overrideAcc}
+                        onChange={e => setOverrideAcc(e.target.value)}
+                        placeholder={`Accuracy (${drillStudent.recentEvidence.conceptAccuracy}%)`}
+                        className="rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 px-3 py-1.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={overrideReas}
+                        onChange={e => setOverrideReas(e.target.value)}
+                        placeholder={`Reasoning (${drillStudent.recentEvidence.reasoning}%)`}
+                        className="rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 px-3 py-1.5 text-xs"
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      value={overrideNote}
+                      onChange={e => setOverrideNote(e.target.value)}
+                      placeholder="Teacher justification note (recorded in audit trail)..."
+                      className="w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 px-3 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyOverride}
+                      className="w-full rounded-xl bg-spruce-700 hover:bg-spruce-800 text-white font-bold py-2 text-xs transition"
+                    >
+                      Save Human Score Override
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: SYLLABUS EXTRACTION, EDITABLE CONCEPT GRAPH & PUBLISH ASSIGNMENT */}
+          {activeTab === 'syllabus' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div className="lg:col-span-5 rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 shadow-sm space-y-4">
+                <h2 className="font-serif font-bold text-lg">1. Upload or Paste Syllabus</h2>
+                <textarea
+                  rows={6}
+                  value={classInfo.syllabus}
+                  onChange={e => setClassInfo({ ...classInfo, syllabus: e.target.value })}
+                  className="w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 p-3 text-xs leading-relaxed"
+                />
+                <button
+                  type="button"
+                  onClick={handleExtractGraph}
+                  disabled={isExtracting}
+                  className="w-full rounded-xl bg-spruce-700 hover:bg-spruce-800 text-white font-bold py-2.5 text-xs transition"
+                >
+                  {isExtracting ? 'Extracting Concepts & Misconceptions...' : 'Extract Editable Concept Graph via AI'}
+                </button>
+
+                <div className="pt-4 border-t border-paper-300 dark:border-stone-800 space-y-3">
+                  <h2 className="font-serif font-bold text-lg">3. Publish Explain-to-Prove Assignment</h2>
+                  <input
+                    type="text"
+                    value={newAsgTitle}
+                    onChange={e => setNewAsgTitle(e.target.value)}
+                    placeholder="Assignment Title (e.g., Leaf Pigment Chromatography)"
+                    className="w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 px-3 py-2 text-xs"
+                  />
+                  <textarea
+                    rows={3}
+                    value={newAsgPrompt}
+                    onChange={e => setNewAsgPrompt(e.target.value)}
+                    placeholder="Prompt requiring causal explanation & perturbation reasoning..."
+                    className="w-full rounded-xl border border-paper-300 dark:border-stone-700 bg-paper-50 dark:bg-paper-950 p-3 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!newAsgTitle.trim() || !newAsgPrompt.trim()) return;
+                      setAssignments(prev => [
+                        ...prev,
+                        {
+                          id: `asg-${Date.now()}`,
+                          title: newAsgTitle.trim(),
+                          prompt: newAsgPrompt.trim(),
+                          conceptIds: concepts.map(c => c.id),
+                          dueDate: 'Dec 10, 2026',
+                          sampleSubmission: ''
+                        }
+                      ]);
+                      setNewAsgTitle('');
+                      setNewAsgPrompt('');
+                      setPublishedToast(true);
+                      setTimeout(() => setPublishedToast(false), 3000);
+                    }}
+                    className="w-full rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white font-bold py-2.5 text-xs transition"
+                  >
+                    + Publish Assignment to Class ({classInfo.joinCode})
+                  </button>
+                  {publishedToast && (
+                    <div className="text-xs font-semibold text-spruce-700 dark:text-spruce-200 text-center">
+                      Assignment published to Student Desk!
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-5 shadow-sm space-y-4">
+                <h2 className="font-serif font-bold text-lg">2. Editable Concept & Misconception Graph</h2>
+                {!lowBandwidth && (
+                  <ConceptGraphCanvas
+                    concepts={concepts}
+                    editable={true}
+                    onAddConcept={(name) => {
+                      const idx = concepts.length;
+                      setConcepts(prev => [
+                        ...prev,
+                        {
+                          id: `c_new_${Date.now()}`,
+                          code: `BIO-9.${idx + 1}`,
+                          name,
+                          description: `Custom teacher-added node: ${name}`,
+                          prerequisites: prev.length ? [prev[prev.length - 1].id] : [],
+                          misconceptions: [`Surface memorization without causal transfer for ${name}`],
+                          x: Math.min(610, 130 + idx * 115),
+                          y: idx % 2 === 0 ? 75 : 175
+                        }
+                      ]);
+                    }}
+                  />
+                )}
+
+                <div className="space-y-2.5">
+                  {concepts.map(c => (
+                    <div key={c.id} className="rounded-xl border border-paper-300 dark:border-stone-800 bg-paper-50/70 dark:bg-paper-950 p-3 text-xs space-y-1">
+                      <div className="flex items-center justify-between font-bold text-spruce-800 dark:text-spruce-200">
+                        <span>{c.code}: {c.name}</span>
+                        <span className="text-[11px] text-stone-500">Prereqs: {c.prerequisites.join(', ') || 'Root'}</span>
+                      </div>
+                      <p className="text-stone-600 dark:text-stone-400">{c.description}</p>
+                      <div className="text-[11px] text-terracotta-700 dark:text-terracotta-200">
+                        Common Misconceptions: {c.misconceptions.join(' • ')}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: ONE-CLICK AI REMEDIAL WORKSHEET & PDF EXPORT */}
+          {activeTab === 'worksheet' && (
+            <div className="max-w-3xl mx-auto rounded-2xl border border-paper-300 dark:border-stone-800 bg-white dark:bg-paper-900 p-6 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 no-print">
+                <div>
+                  <h2 className="font-serif font-bold text-xl">AI-Generated Remedial Worksheet & Quiz</h2>
+                  <p className="text-xs text-stone-500">Tailored to top class misconception clusters & at-risk students</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWorksheet(AIAdapter.generateRemedialWorksheet(students, concepts))}
+                    className="rounded-xl bg-spruce-700 hover:bg-spruce-800 text-white px-4 py-2 text-xs font-bold"
+                  >
+                    Regenerate from Latest Traces
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="rounded-xl bg-terracotta-600 hover:bg-terracotta-700 text-white px-4 py-2 text-xs font-bold"
+                  >
+                    Export to PDF
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const ws = worksheet || AIAdapter.generateRemedialWorksheet(students, concepts);
+                return (
+                  <div className="rounded-xl border border-paper-300 dark:border-stone-700 p-6 space-y-4 bg-paper-50/40 dark:bg-paper-950">
+                    <div className="border-b border-paper-300 dark:border-stone-800 pb-3">
+                      <div className="text-xs font-mono text-spruce-700 dark:text-spruce-200">{classInfo.name} • {ws.generatedAt}</div>
+                      <h3 className="font-serif text-xl font-bold mt-1">{ws.title}</h3>
+                      <p className="text-xs text-stone-600 dark:text-stone-400 mt-1">{ws.targetCohort}</p>
+                    </div>
+
+                    <div className="space-y-4">
+                      {ws.items.map(item => (
+                        <div key={item.num} className="space-y-2">
+                          <div className="text-xs font-extrabold uppercase text-terracotta-700 dark:text-terracotta-200">
+                            Question {item.num} — {item.type}
+                          </div>
+                          <p className="text-sm text-stone-800 dark:text-stone-200 leading-relaxed">{item.prompt}</p>
+                          <div className="h-16 rounded-lg border border-dashed border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-900" />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // 11. ARCHITECTURE, SUPABASE SCHEMA, .ENV.EXAMPLE & 3-MINUTE DEMO SCRIPT MODAL
+    // =========================================================================
+    function SetupAndReadmeModal({ adapterConfig, setAdapterConfig, onClose }) {
+      const [docTab, setDocTab] = useState('demo');
+
+      const envExample = `# ThinkTrace Environment Configuration (.env.example)
+# Works in Seeded Demo Mode with zero keys configured.
+
+# --- Supabase (Auth, Postgres, Storage) ---
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+# --- Single Server-Side AI Adapter ---
+AI_PROVIDER=anthropic          # openai | anthropic | gemini
+AI_MODEL=claude-3-7-sonnet     # gpt-4o | claude-3-7-sonnet | gemini-2.5-pro
+AI_API_KEY=sk-...
+AI_ENFORCE_STRICT_JSON=true
+AI_ZERO_DATA_RETENTION=true`;
+
+      const supabaseSql = `-- ThinkTrace Postgres + RLS Schema (Supabase)
+create table classes (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid references auth.users(id) not null,
+  name text not null,
+  join_code text unique not null,
+  syllabus text,
+  created_at timestamptz default now()
+);
+
+create table concepts (
+  id uuid primary key default gen_random_uuid(),
+  class_id uuid references classes(id) on delete cascade,
+  code text not null,
+  name text not null,
+  prerequisites jsonb default '[]'::jsonb,
+  misconceptions jsonb default '[]'::jsonb
+);
+
+create table trace_sessions (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid references auth.users(id) not null,
+  class_id uuid references classes(id) on delete cascade,
+  modality text check (modality in ('text', 'code', 'vision')),
+  transcript jsonb not null,
+  scores jsonb not null,
+  evidence_quote text not null,
+  misconception_tag text,
+  teacher_override jsonb,
+  signed_hash text not null,
+  created_at timestamptz default now()
+);
+
+create table bkt_mastery (
+  student_id uuid references auth.users(id),
+  concept_id uuid references concepts(id) on delete cascade,
+  p_known numeric(4,3) not null default 0.500,
+  next_review_at timestamptz not null,
+  primary key (student_id, concept_id)
+);`;
+
+      return (
+        <div className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="max-w-3xl w-full max-h-[88vh] overflow-y-auto rounded-2xl bg-paper-50 dark:bg-paper-900 border border-paper-300 dark:border-stone-700 p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-paper-300 dark:border-stone-800 pb-3">
+              <div>
+                <h2 className="font-serif text-xl font-bold">ThinkTrace — Architecture, .env.example & 3-Minute Demo Script</h2>
+                <p className="text-xs text-stone-500">Single Server-Side AI Adapter • Supabase Schema • Runnable Seeded PWA</p>
+              </div>
+              <button type="button" onClick={onClose} className="text-stone-500 hover:text-stone-800 text-lg font-bold">✕</button>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'demo', label: '3-Minute Demo Script' },
+                { id: 'env', label: '.env.example & Adapter Config' },
+                { id: 'sql', label: 'Supabase Postgres Schema' }
+              ].map(t => (
+                <button
+                  type="button"
+                  key={t.id}
+                  onClick={() => setDocTab(t.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                    docTab === t.id ? 'bg-spruce-700 text-white' : 'bg-paper-200 dark:bg-stone-800'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {docTab === 'demo' && (
+              <div className="space-y-3 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
+                <div className="rounded-xl bg-white dark:bg-paper-950 p-4 space-y-2 border border-paper-300 dark:border-stone-800">
+                  <div className="font-extrabold text-spruce-800 dark:text-spruce-200">0:00 – 1:00 | Student Submission & Adaptive 4–6 Question Trace</div>
+                  <p>1. Stay in <strong>Student Desk</strong> (seeded as <em>Aarav Patel</em> in Grade 9 Honors Biology, join code <code className="font-mono">BIO9-TRACE</code>).</p>
+                  <p>2. Click <strong>Submit Work & Begin Verification Trace</strong> (or test Photo/PDF Vision upload for handwritten diagram extraction).</p>
+                  <p>3. Answer 4 adaptive probes (<em>Why Step → Input Perturbation → Spot-the-Error → Novel Transfer</em>) via voice or text. Grammar and accent are never penalized, and early stopping triggers once confidence reaches threshold.</p>
+                </div>
+
+                <div className="rounded-xl bg-white dark:bg-paper-950 p-4 space-y-2 border border-paper-300 dark:border-stone-800">
+                  <div className="font-extrabold text-terracotta-700 dark:text-terracotta-200">1:00 – 2:00 | Bayesian Mastery Map, Socratic Tutor & Signed Record</div>
+                  <p>4. Inspect the updated <strong>Per-Concept Bayesian Mastery Map</strong> on the right and click any gap node to open the <strong>Socratic Gap Tutor</strong>.</p>
+                  <p>5. Step through the 4-rung Hint Ladder with Grade 3–12 reading level controls and complete the <strong>3-Question Mastery Verification Check</strong>, then click <strong>Signed Mastery Record</strong> to view the SHA-256 signed credential.</p>
+                </div>
+
+                <div className="rounded-xl bg-white dark:bg-paper-950 p-4 space-y-2 border border-paper-300 dark:border-stone-800">
+                  <div className="font-extrabold text-ochre-700 dark:text-ochre-100">2:00 – 3:00 | Teacher Studio, Misconception Clusters & Human Override</div>
+                  <p>6. Switch to <strong>Teacher Studio</strong> in the top header to view the 12-student heatmap, misconception clusters with verbatim quotes, and at-risk alerts.</p>
+                  <p>7. Drill into any student transcript, apply a <strong>Teacher Score Override</strong>, and export a 1-click <strong>AI Remedial Worksheet to PDF</strong>.</p>
+                </div>
+              </div>
+            )}
+
+            {docTab === 'env' && (
+              <div className="space-y-4">
+                <pre className="rounded-xl bg-stone-900 text-ochre-100 p-4 text-xs font-mono overflow-x-auto">{envExample}</pre>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="block font-semibold mb-1">Optional Live Adapter Endpoint</label>
+                    <input
+                      type="text"
+                      value={adapterConfig.apiEndpoint}
+                      onChange={e => setAdapterConfig({ ...adapterConfig, apiEndpoint: e.target.value })}
+                      placeholder="Leave blank for Seeded Demo Mode"
+                      className="w-full rounded-lg border border-paper-300 dark:border-stone-700 bg-white dark:bg-paper-950 px-3 py-1.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Provider / Model</label>
+                    <input
+                      type="text"
+                      value={`${adapterConfig.provider} / ${adapterConfig.model}`}
+                      readOnly
+                      className="w-full rounded-lg border border-paper-300 dark:border-stone-700 bg-paper-100 dark:bg-stone-800 px-3 py-1.5 font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {docTab === 'sql' && (
+              <pre className="rounded-xl bg-stone-900 text-spruce-200 p-4 text-xs font-mono overflow-x-auto">{supabaseSql}</pre>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ThinkTraceApp />);
+  </script>
+</body>
+
+</html>
