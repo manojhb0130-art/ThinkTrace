@@ -102,6 +102,8 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo, useCallback, useRef, Component } = React;
 
+    const MAX_ASSESSMENT_QUESTIONS = 4;
+
     // ============================================================================
     // ENGINEERING BASIC CONCEPTS (BEGINNER-FRIENDLY ENGINEERING & CS FUNDAMENTALS)
     // ============================================================================
@@ -356,7 +358,7 @@
     }
 
     // ============================================================================
-    // 3. DOCUMENT-GROUNDED QUESTION GENERATION (INDEPENDENT FUNCTION)
+    // 3. DOCUMENT-GROUNDED QUESTION GENERATION (STRICTLY 4 QUESTIONS)
     // ============================================================================
     function generateDocumentGroundedQuestions(topics = [], fullText = '') {
       if (!Array.isArray(topics) || topics.length === 0) {
@@ -385,10 +387,8 @@
         }
       ];
 
-      const totalQuestions = Math.min(4, Math.max(1, topics.length));
       const generated = [];
-
-      for (let i = 0; i < totalQuestions; i++) {
+      for (let i = 0; i < MAX_ASSESSMENT_QUESTIONS; i++) {
         const topic = topics[i % topics.length];
         const qType = questionTypes[i % questionTypes.length];
         const excerpt = topic.excerpt || fullText.slice(0, 240);
@@ -724,7 +724,7 @@ CREATE TABLE student_mastery (
       },
       {
         task: 'Question Generation (generateDocumentGroundedQuestions)',
-        route: 'Document-Grounded Question Generator (JSON Schema)',
+        route: 'Document-Grounded Question Generator (4 Questions)',
         constraint: 'Definition, conceptual, why/how, reasoning & supported application questions only.'
       },
       {
@@ -735,7 +735,7 @@ CREATE TABLE student_mastery (
       {
         task: 'Adaptive Follow-Up (generateAdaptiveFollowUpQuestion)',
         route: 'Same-Topic Gap Follow-Up & Next-Topic Router',
-        constraint: 'Follows up on missing detail in the current topic or moves to next uploaded topic.'
+        constraint: 'Follows up on missing detail in the current topic without exceeding 4 questions.'
       }
     ];
 
@@ -900,13 +900,14 @@ CREATE TABLE student_mastery (
         tabClusters: 'Misconception Clusters',
         tabBkt: 'Verified Mastery',
         tabRubric: 'Rubric & Objectives',
+        tabAssistant: '🤖 AI Assistant',
         tabRouterSchema: 'Model Router & SQL Schema',
         exportCsv: 'Export CSV',
         exportBundleJson: 'Export JSON',
         printReport: 'Print PDF',
         printStudentCertBtn: '🖨 Print Student Report',
         transparencyTitle: 'How ThinkTrace Works (Plain-Language Notice)',
-        transparencyBody: 'Questions and follow-ups are generated directly from your uploaded document and evaluated by meaning with 0–4 marks per question, including partial marks when part of the answer is right.',
+        transparencyBody: 'Four questions and follow-ups are generated directly from your uploaded document and evaluated by meaning with 0–4 marks per question, including partial marks when part of the answer is right.',
         activeUnitLabel: 'Engineering Branch & Unit',
         step1Submit: '1. Submit & OCR',
         step2Verify: '2. Adaptive Chat',
@@ -1011,11 +1012,12 @@ CREATE TABLE student_mastery (
     };
 
     function computeTotalScoreFromBreakdown(breakdown = []) {
-      if (!Array.isArray(breakdown) || breakdown.length === 0) {
-        return { obtainedMarks: 0, maxMarks: 16, masteryPct: 0 };
+      const capped = Array.isArray(breakdown) ? breakdown.slice(0, MAX_ASSESSMENT_QUESTIONS) : [];
+      if (capped.length === 0) {
+        return { obtainedMarks: 0, maxMarks: MAX_ASSESSMENT_QUESTIONS * 4, masteryPct: 0 };
       }
-      const maxMarks = breakdown.reduce((sum, item) => sum + (Number(item?.maxMarks) || 4), 0);
-      const obtainedRaw = breakdown.reduce((sum, item) => {
+      const maxMarks = capped.length * 4;
+      const obtainedRaw = capped.reduce((sum, item) => {
         const m = Number(item?.marksObtained);
         const cap = Number(item?.maxMarks) || 4;
         return sum + (!Number.isNaN(m) ? Math.min(cap, Math.max(0, m)) : 0);
@@ -1051,7 +1053,7 @@ CREATE TABLE student_mastery (
     function buildInitialAuditLogs() {
       const saved = safeJsonParse(safeStorageGet(window.localStorage, STORAGE_KEYS.AUDIT_LOGS, ''), null);
       return Array.isArray(saved) && saved.length ? saved : [
-        { id: 'log-1', time: '09:00 AM', actor: 'system@gmail.com', action: 'Initialized document-grounded ThinkTrace workspace (0–4 marks per question)' }
+        { id: 'log-1', time: '09:00 AM', actor: 'system@gmail.com', action: 'Initialized document-grounded ThinkTrace workspace (4 questions, 0–4 marks each + AI Assistant)' }
       ];
     }
 
@@ -1113,7 +1115,22 @@ CREATE TABLE student_mastery (
       );
 
       const [processEvents, setProcessEvents] = useState([
-        { id: 'ev-1', eventType: 'pipeline_ready', conceptId: 'doc', latencyMs: 8, detail: 'Independent document extraction, topic segmentation, question generation, 0–4 evaluation & follow-up functions active' }
+        { id: 'ev-1', eventType: 'pipeline_ready', conceptId: 'doc', latencyMs: 8, detail: '4-question document-grounded assessment pipeline & Teacher AI Assistant active' }
+      ]);
+
+      // Teacher AI Assistant State
+      const [assistantPrompt, setAssistantPrompt] = useState('');
+      const [assistantRuns, setAssistantRuns] = useState([
+        {
+          id: 'run-init',
+          command: 'Teacher AI Assistant Ready',
+          summary: 'Use quick actions or type a command below to filter submissions needing review, export CSV/JSON reports, or create a new rubric.',
+          steps: [
+            'Filter partial/low-score submissions quickly',
+            'Export CSV or JSON bundle with start time, submission time & total duration',
+            'Open rubric authoring to add custom units'
+          ]
+        }
       ]);
 
       const [assignmentsMap, setAssignmentsMap] = useState(() => buildInitialAssignments());
@@ -1158,6 +1175,7 @@ CREATE TABLE student_mastery (
       const [activeFollowUpQuestion, setActiveFollowUpQuestion] = useState(null);
       const [followUpsOnCurrentTopic, setFollowUpsOnCurrentTopic] = useState(0);
       const [questionResults, setQuestionResults] = useState([]);
+      const [chatThread, setChatThread] = useState([]);
       const [studentInput, setStudentInput] = useState('');
       const [latestEvaluation, setLatestEvaluation] = useState(null);
       const [submitValidationError, setSubmitValidationError] = useState('');
@@ -1278,6 +1296,7 @@ CREATE TABLE student_mastery (
         setActiveFollowUpQuestion(null);
         setFollowUpsOnCurrentTopic(0);
         setQuestionResults([]);
+        setChatThread([]);
         setStudentInput('');
         setLatestEvaluation(null);
         setFinalSummaryBox(null);
@@ -1352,7 +1371,7 @@ CREATE TABLE student_mastery (
             sizeKb: Math.max(1, Math.round(file.size / 1024)),
             status: `Extracted ${extracted.length} characters`
           });
-          setOcrStatusMessage(`✓ Extracted full content from "${file.name}". Click "Analyze Document & Start Check-In" to generate questions from this document.`);
+          setOcrStatusMessage(`✓ Extracted full content from "${file.name}". Click "Analyze Document & Start Check-In" to generate 4 questions from this document.`);
           recordProcessEvent('doc_extracted', 'doc', `Extracted ${extracted.length} chars from "${file.name}"`, 48);
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Unable to extract content from the selected file.';
@@ -1383,7 +1402,7 @@ CREATE TABLE student_mastery (
           return;
         }
 
-        const questions = generateDocumentGroundedQuestions(topics, documentText);
+        const questions = generateDocumentGroundedQuestions(topics, documentText).slice(0, MAX_ASSESSMENT_QUESTIONS);
         if (!questions.length) {
           setSubmitValidationError('Unable to generate questions from the uploaded document content.');
           return;
@@ -1403,12 +1422,20 @@ CREATE TABLE student_mastery (
         setPracticeInput('');
         setPracticeFeedback(null);
         setStudentInput('');
+        setChatThread([
+          {
+            role: 'ai',
+            topic: questions[0].sourceTopic,
+            label: `Q1/${questions.length} • ${questions[0].questionType}`,
+            text: questions[0].question
+          }
+        ]);
         setStudentStage('chat');
 
         recordProcessEvent(
           'questions_generated',
           topics[0].id,
-          `Identified ${topics.length} topic(s) and generated ${questions.length} document-grounded question(s)`,
+          `Identified ${topics.length} topic(s) and generated ${questions.length} document-grounded questions`,
           34
         );
       }
@@ -1426,7 +1453,9 @@ CREATE TABLE student_mastery (
           assessmentStartMsRef.current = Date.now();
         }
 
-        const baseQ = generatedQuestions[currentQuestionIdx];
+        const totalQ = Math.min(MAX_ASSESSMENT_QUESTIONS, generatedQuestions.length);
+        const safeIdx = Math.min(currentQuestionIdx, Math.max(0, totalQ - 1));
+        const baseQ = generatedQuestions[safeIdx];
         const questionBeingAnswered = activeFollowUpQuestion || baseQ;
         if (!questionBeingAnswered) return;
 
@@ -1441,7 +1470,7 @@ CREATE TABLE student_mastery (
         recordProcessEvent(
           'answer_evaluated',
           questionBeingAnswered.id || 'q',
-          `${questionBeingAnswered.sourceTopic}: ${evalRes.marksObtained}/${evalRes.maxMarks} (${evalRes.verdict})`,
+          `Q${safeIdx + 1}/${totalQ} (${questionBeingAnswered.sourceTopic}): ${evalRes.marksObtained}/${evalRes.maxMarks} (${evalRes.verdict})`,
           22
         );
 
@@ -1450,17 +1479,25 @@ CREATE TABLE student_mastery (
 
         let updatedResults = [...questionResults];
         if (!isFollowUpTurn) {
-          updatedResults.push({
+          updatedResults[safeIdx] = {
             ...baseQ,
+            questionNumber: safeIdx + 1,
             studentAnswer: rawAns,
             evaluation: evalRes,
             marksObtained: evalRes.marksObtained,
             maxMarks: evalRes.maxMarks,
             verdict: evalRes.verdict
-          });
-        } else if (updatedResults.length > 0) {
-          const lastIdx = updatedResults.length - 1;
-          const prevItem = updatedResults[lastIdx];
+          };
+        } else {
+          const prevItem = updatedResults[safeIdx] || {
+            ...baseQ,
+            questionNumber: safeIdx + 1,
+            studentAnswer: '',
+            marksObtained: 0,
+            maxMarks: baseQ.maxMarks || 4,
+            verdict: 'incorrect',
+            evaluation: evalRes
+          };
           const combinedMarks = Math.min(
             prevItem.maxMarks,
             Number(Math.max(prevItem.marksObtained, evalRes.marksObtained).toFixed(1))
@@ -1470,9 +1507,11 @@ CREATE TABLE student_mastery (
             : combinedMarks > 0
             ? 'partially_correct'
             : 'incorrect';
-          updatedResults[lastIdx] = {
+          updatedResults[safeIdx] = {
             ...prevItem,
-            studentAnswer: `${prevItem.studentAnswer} | Follow-up: ${rawAns}`,
+            studentAnswer: prevItem.studentAnswer
+              ? `${prevItem.studentAnswer} | Follow-up: ${rawAns}`
+              : `Follow-up: ${rawAns}`,
             followUpQuestion: questionBeingAnswered.question,
             marksObtained: combinedMarks,
             verdict: combinedVerdict,
@@ -1481,21 +1520,44 @@ CREATE TABLE student_mastery (
               marksObtained: combinedMarks,
               verdict: combinedVerdict,
               verdictLabel: `${combinedVerdict.replace('_', ' ').toUpperCase()} (${formatMarkValue(combinedMarks)}/${prevItem.maxMarks})`,
-              missingPoint: evalRes.missingPoint
+              missingPoint: evalRes.missingPoint,
+              reasonForMarks: evalRes.reasonForMarks
             }
           };
         }
+        updatedResults = updatedResults.slice(0, totalQ);
         setQuestionResults(updatedResults);
+
+        const nextThread = [
+          ...chatThread,
+          { role: 'student', text: rawAns },
+          {
+            role: 'ai',
+            isEval: true,
+            label: `${evalRes.verdictLabel} • ${formatMarkValue(evalRes.marksObtained)}/${evalRes.maxMarks}`,
+            text: `${evalRes.reasonForMarks} Missing point: ${evalRes.missingPoint}`
+          }
+        ];
 
         const followUpDecision = generateAdaptiveFollowUpQuestion(baseQ, evalRes, nextFollowUpCount);
 
         if (followUpDecision?.shouldStayOnTopic && followUpDecision.followUpQuestion) {
           setFollowUpsOnCurrentTopic(nextFollowUpCount);
-          setActiveFollowUpQuestion({
+          const nextFollowObj = {
             ...baseQ,
             question: followUpDecision.followUpQuestion,
             isFollowUp: true
-          });
+          };
+          setActiveFollowUpQuestion(nextFollowObj);
+          setChatThread([
+            ...nextThread,
+            {
+              role: 'ai',
+              topic: baseQ.sourceTopic,
+              label: `Follow-Up on Q${safeIdx + 1}/${totalQ} • ${baseQ.sourceTopic}`,
+              text: followUpDecision.followUpQuestion
+            }
+          ]);
           recordProcessEvent('adaptive_followup', baseQ.id, followUpDecision.reason, 12);
           return;
         }
@@ -1503,9 +1565,19 @@ CREATE TABLE student_mastery (
         setActiveFollowUpQuestion(null);
         setFollowUpsOnCurrentTopic(0);
 
-        const nextIdx = currentQuestionIdx + 1;
-        if (nextIdx < generatedQuestions.length) {
+        const nextIdx = safeIdx + 1;
+        if (nextIdx < totalQ) {
+          const nextQ = generatedQuestions[nextIdx];
           setCurrentQuestionIdx(nextIdx);
+          setChatThread([
+            ...nextThread,
+            {
+              role: 'ai',
+              topic: nextQ.sourceTopic,
+              label: `Q${nextIdx + 1}/${totalQ} • ${nextQ.questionType}`,
+              text: nextQ.question
+            }
+          ]);
         } else {
           const endMs = Date.now();
           const startMs = assessmentStartMsRef.current ?? endMs;
@@ -1515,6 +1587,7 @@ CREATE TABLE student_mastery (
           const timeTakenLabel = formatElapsedDuration(elapsedMs);
           const totals = computeTotalScoreFromBreakdown(updatedResults);
 
+          setChatThread(nextThread);
           setFinalSummaryBox({
             obtainedMarks: totals.obtainedMarks,
             maxMarks: totals.maxMarks,
@@ -1568,6 +1641,51 @@ CREATE TABLE student_mastery (
           verdict: res.verdict,
           banner: `${res.verdictLabel} — ${res.reasonForMarks} ${res.verdict !== 'correct' ? `Expected: ${res.correctAnswer}` : ''}`
         });
+      }
+
+      function runTeacherAssistantCommand(rawCommand) {
+        const cmd = String(rawCommand || '').trim();
+        if (!cmd) return;
+        const lower = cmd.toLowerCase();
+        const steps = [];
+        let summary = '';
+
+        if (/rubric|create|new/i.test(lower)) {
+          setModalMode('create');
+          setShowCreateModal(true);
+          steps.push('Opened the Engineering Rubric authoring modal');
+          summary = 'Opened the rubric builder so you can publish a new unit right away.';
+        } else if (/review|low|partial|filter/i.test(lower)) {
+          setStatusFilter('partial');
+          setTeacherTab('heatmap');
+          steps.push('Filtered Teacher Studio submissions to partial/needs-review scores');
+          summary = 'Filtered submissions in Concept × Student Heatmap to highlight partial or incomplete answers.';
+        } else if (/json/i.test(lower)) {
+          handleExportBundleJson();
+          steps.push('Compiled submissions, question marks, start/end times, and durations into JSON');
+          summary = `Exported JSON report bundle for ${activeUnitStudents.length} submission(s).`;
+        } else if (/csv|export/i.test(lower)) {
+          handleExportCSV();
+          steps.push('Generated CSV report with start time, submission time, duration, and marks');
+          summary = `Exported CSV report for ${activeUnitStudents.length} submission(s).`;
+        } else {
+          const totalSubs = activeUnitStudents.length;
+          const avg = totalSubs
+            ? (activeUnitStudents.reduce((acc, s) => {
+                const tObj = computeTotalScoreFromBreakdown(s.questionBreakdown);
+                return acc + (tObj.maxMarks ? (tObj.obtainedMarks / tObj.maxMarks) * 16 : 0);
+              }, 0) / totalSubs).toFixed(1)
+            : '0.0';
+          steps.push(`Reviewed ${totalSubs} submission(s) in "${activeRubric?.title || 'Active Unit'}"`);
+          steps.push(`Calculated average normalized score: ${avg} / 16`);
+          summary = `Summary ready: ${totalSubs} submission(s) recorded with average score ${avg}/16.`;
+        }
+
+        setAssistantRuns(prev => [
+          { id: `asst-${Date.now()}`, command: cmd, summary, steps },
+          ...prev.slice(0, 9)
+        ]);
+        setAssistantPrompt('');
       }
 
       useEffect(() => {
@@ -2111,6 +2229,8 @@ CREATE TABLE student_mastery (
       }
 
       const liveTotals = computeTotalScoreFromBreakdown(questionResults);
+      const totalQuestionsCount = Math.min(MAX_ASSESSMENT_QUESTIONS, generatedQuestions.length || MAX_ASSESSMENT_QUESTIONS);
+      const displayQuestionNumber = Math.min(currentQuestionIdx + 1, totalQuestionsCount);
 
       return (
         <div className="min-h-screen flex flex-col">
@@ -2217,7 +2337,7 @@ CREATE TABLE student_mastery (
                         <span>•</span>
                         <span>{activeUnitStudents.length} Submission{activeUnitStudents.length === 1 ? '' : 's'}</span>
                         <span>•</span>
-                        <span className="text-sage-700">0–4 Marks Per Question</span>
+                        <span className="text-sage-700">4 Questions • 0–4 Marks Each</span>
                       </div>
                       <h1 className="text-xl sm:text-2xl font-bold mt-1">{activeRubric?.title}</h1>
                       <p className="hc-muted text-sm text-slate-600">{activeRubric?.objective}</p>
@@ -2249,6 +2369,7 @@ CREATE TABLE student_mastery (
                       { id: 'clusters', label: t.tabClusters },
                       { id: 'bkt', label: t.tabBkt },
                       { id: 'rubric', label: t.tabRubric },
+                      { id: 'assistant', label: t.tabAssistant },
                       { id: 'router_schema', label: t.tabRouterSchema }
                     ].map(tab => (
                       <button key={tab.id} onClick={() => setTeacherTab(tab.id)} className={`px-4 py-2 rounded-xl text-sm font-semibold ${teacherTab === tab.id ? 'bg-terracotta-600 text-white' : 'bg-white text-slate-700 border border-stone-200'}`}>
@@ -2256,6 +2377,76 @@ CREATE TABLE student_mastery (
                       </button>
                     ))}
                   </div>
+
+                  {teacherTab === 'assistant' && (
+                    <div className="space-y-5">
+                      <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-4">
+                        <div>
+                          <span className="text-xs font-bold uppercase text-terracotta-600">Teacher Workflow Helper</span>
+                          <h2 className="text-lg font-bold mt-0.5">🤖 Teacher Studio AI Assistant</h2>
+                          <p className="text-xs text-slate-600 mt-1">
+                            Run quick actions or enter a command to filter partial/low-score submissions, export CSV or JSON reports, summarize cohort scores, or open the rubric builder.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            'Filter partial and low-score submissions',
+                            'Summarize cohort scores and exam times',
+                            'Export CSV report',
+                            'Export JSON bundle',
+                            'Create new rubric'
+                          ].map((preset, idx) => (
+                            <button
+                              key={idx}
+                              type="button"
+                              onClick={() => runTeacherAssistantCommand(preset)}
+                              className="px-3 py-1.5 rounded-xl bg-terracotta-50 border border-terracotta-200 text-terracotta-950 text-xs font-semibold hover:bg-terracotta-100 transition"
+                            >
+                              ⚡ {preset}
+                            </button>
+                          ))}
+                        </div>
+
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            runTeacherAssistantCommand(assistantPrompt);
+                          }}
+                          className="flex gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={assistantPrompt}
+                            onChange={(e) => setAssistantPrompt(e.target.value)}
+                            placeholder="e.g., Filter partial submissions or export CSV report..."
+                            className="flex-1 rounded-xl border border-stone-300 bg-stone-50 px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+                          />
+                          <button
+                            type="submit"
+                            disabled={!assistantPrompt.trim()}
+                            className="hc-btn-primary px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            Run
+                          </button>
+                        </form>
+                      </div>
+
+                      <div className="space-y-3">
+                        {assistantRuns.map(run => (
+                          <div key={run.id} className="hc-card bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-2">
+                            <div className="text-xs font-mono font-bold text-terracotta-700">{run.command}</div>
+                            <p className="text-sm font-bold text-slate-900">{run.summary}</p>
+                            <ul className="list-disc list-inside space-y-1 text-xs text-slate-700 bg-stone-50 p-3 rounded-xl border border-stone-200">
+                              {run.steps.map((st, i) => (
+                                <li key={i}>{st}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {teacherTab === 'heatmap' && (
                     <div className="space-y-3">
@@ -2302,7 +2493,7 @@ CREATE TABLE student_mastery (
                                       {showParentView && <p className="text-slate-600 mt-1">{stu.parentNote}</p>}
                                     </td>
                                     <td className="py-3 px-3 space-y-1 text-xs">
-                                      {(stu.questionBreakdown || []).map((qItem, idx) => (
+                                      {(stu.questionBreakdown || []).slice(0, MAX_ASSESSMENT_QUESTIONS).map((qItem, idx) => (
                                         <div key={idx} className="p-2 rounded-lg bg-stone-50 border border-stone-200">
                                           <div className="flex items-center justify-between font-bold gap-2">
                                             <span className="truncate">Q{idx + 1} ({qItem.sourceTopic}): {qItem.question}</span>
@@ -2354,573 +2545,4 @@ CREATE TABLE student_mastery (
                                 <div>Submission Time: <strong>{stu.endTimeLabel || '—'}</strong></div>
                                 <div>Total Time Taken: <strong>{stu.timeTakenLabel || '—'}</strong></div>
                               </div>
-                              <p className="text-xs text-slate-700">{stu.conversationStarter}</p>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
-
-                  {teacherTab === 'clusters' && (
-                    <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-                      <h2 className="text-lg font-bold">Missing Points & Gaps Across Submissions</h2>
-                      {activeUnitStudents.length === 0 ? (
-                        <p className="text-xs text-slate-500">No student gaps recorded yet.</p>
-                      ) : (
-                        activeUnitStudents.flatMap(stu =>
-                          (stu.questionBreakdown || [])
-                            .filter(q => Number(q.marksObtained) < Number(q.maxMarks || 4))
-                            .map((q, idx) => (
-                              <div key={`${stu.id}-${idx}`} className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-1">
-                                <div className="font-bold text-slate-900">{stu.realName} • Topic: {q.sourceTopic} ({formatMarkValue(q.marksObtained)}/{q.maxMarks})</div>
-                                <div className="text-rose-700">Missing: {q.evaluation?.missingPoint || q.expectedAnswer}</div>
-                              </div>
-                            ))
-                        )
-                      )}
-                    </div>
-                  )}
-
-                  {teacherTab === 'bkt' && (
-                    <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-                      <h2 className="text-lg font-bold">Verified Document Mastery</h2>
-                      {activeUnitStudents.length === 0 ? (
-                        <p className="text-xs text-slate-500">No submissions evaluated yet.</p>
-                      ) : (
-                        activeUnitStudents.map(stu => {
-                          const totals = computeTotalScoreFromBreakdown(stu.questionBreakdown);
-                          return (
-                            <div key={stu.id} className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5 text-xs">
-                              <div className="flex justify-between font-bold">
-                                <span>{stu.realName} ({stu.timeTakenLabel || '—'})</span>
-                                <span>{formatMarkValue(totals.obtainedMarks)} / {totals.maxMarks} ({totals.masteryPct}%)</span>
-                              </div>
-                              <div className="w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
-                                <div className="bg-sage-600 h-full" style={{ width: `${totals.masteryPct}%` }}></div>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
-
-                  {teacherTab === 'rubric' && (
-                    <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-lg font-bold">Document-Grounded Evaluation Policy</h2>
-                        <button type="button" onClick={() => setRubricApproved(!rubricApproved)} className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${rubricApproved ? 'bg-sage-600 text-white' : 'bg-amber-500 text-white'}`}>
-                          {rubricApproved ? '✓ Approved' : 'Approve'}
-                        </button>
-                      </div>
-                      <p className="text-xs text-slate-600">
-                        Questions are generated strictly from the student's uploaded document and scored on a 0–4 scale per question based on meaning and partial accuracy rather than exact textbook wording.
-                      </p>
-                    </div>
-                  )}
-
-                  {teacherTab === 'router_schema' && (
-                    <div className="space-y-6">
-                      <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm overflow-x-auto">
-                        <h2 className="text-lg font-bold mb-3">Independent Document & Evaluation Pipeline</h2>
-                        <table className="w-full text-xs text-left border-collapse">
-                          <thead>
-                            <tr className="border-b border-stone-200 bg-stone-50 uppercase text-slate-500">
-                              <th className="py-2.5 px-3">Stage</th>
-                              <th className="py-2.5 px-3">Implementation</th>
-                              <th className="py-2.5 px-3">Rule</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-stone-100">
-                            {MODEL_ROUTING_TABLE.map((row, idx) => (
-                              <tr key={idx}>
-                                <td className="py-2.5 px-3 font-bold">{row.task}</td>
-                                <td className="py-2.5 px-3 font-mono text-terracotta-800">{row.route}</td>
-                                <td className="py-2.5 px-3 text-slate-600">{row.constraint}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-bold text-base">Pipeline Telemetry ({processEvents.length})</h3>
-                          </div>
-                          <div className="space-y-2 max-h-72 overflow-y-auto">
-                            {processEvents.map(ev => (
-                              <div key={ev.id} className="p-2.5 rounded-xl bg-stone-50 border border-stone-200 text-xs">
-                                <div className="font-mono text-[10px] font-bold text-terracotta-700">{ev.eventType} • {ev.latencyMs}ms</div>
-                                <div className="text-slate-800 mt-0.5">{ev.detail}</div>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-3">
-                          <div className="flex items-center justify-between">
-                            <h3 className="font-bold text-base">PostgreSQL + pgvector Schema</h3>
-                            <button type="button" onClick={() => handleCopyText(POSTGRES_PGVECTOR_DDL, setCopiedSqlNotice)} className="px-3 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">
-                              {copiedSqlNotice ? '✓ Copied SQL' : 'Copy SQL'}
-                            </button>
-                          </div>
-                          <pre className="rounded-xl bg-slate-950 text-emerald-200 p-3.5 text-[11px] font-mono overflow-x-auto max-h-72">{POSTGRES_PGVECTOR_DDL}</pre>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeView === 'student' && (
-                <div className="max-w-3xl mx-auto space-y-6">
-                  <div className="hc-card bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-xs font-bold uppercase text-terracotta-700">⚙️ {t.activeUnitLabel}:</span>
-                    <select value={assignmentKey} onChange={(e) => handleSelectAssignmentKey(e.target.value)} className="bg-terracotta-50 border border-terracotta-200 text-terracotta-950 rounded-xl px-3 py-2 font-bold text-xs">
-                      {Object.entries(assignmentsMap).map(([k, item]) => (
-                        <option key={k} value={k}>{item.week ? `[${item.week}] ` : ''}{item.title}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="hc-card bg-terracotta-50 border border-terracotta-200 rounded-2xl p-4 sm:p-5 space-y-1">
-                    <h2 className="font-bold text-sm sm:text-base text-terracotta-950">{t.transparencyTitle}</h2>
-                    <p className="text-xs sm:text-sm text-terracotta-900 leading-relaxed">{t.transparencyBody}</p>
-                    {extraTime && <span className="inline-block px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-xs font-semibold">⏱ 1.5x Extra Time Active</span>}
-                  </div>
-
-                  {/* Study Helper Card */}
-                  <div className="hc-card bg-white rounded-2xl p-5 border border-stone-200 shadow-sm space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-bold text-sm">🤖 Document Study Companion</h3>
-                      <div className="flex gap-1.5">
-                        {['plain', 'analogy', 'check'].map(m => (
-                          <button key={m} type="button" onClick={() => setStudyHelperMode(m)} className={`px-3 py-1 rounded-lg text-xs font-bold border ${studyHelperMode === m ? 'bg-slate-900 text-white border-slate-900' : 'bg-stone-100 text-slate-700 border-stone-200'}`}>
-                            {m === 'plain' ? 'Explain Simply' : m === 'analogy' ? 'Study Tip' : 'Draft Notes'}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    {studyHelperMode === 'plain' && (
-                      <p className="text-xs text-slate-700 bg-stone-50 p-3 rounded-xl border border-stone-200">
-                        Upload or paste your complete engineering document below. ThinkTrace reads the full text, identifies topic sections, generates document-specific questions, and awards partial marks (0–4 per question) based on meaning.
-                      </p>
-                    )}
-                    {studyHelperMode === 'analogy' && (
-                      <p className="text-xs text-slate-700 bg-amber-50/70 p-3 rounded-xl border border-amber-200">
-                        If a question asks "why" or "how", connect the mechanism described in your uploaded document rather than repeating a single word. If part of your answer is incomplete, ThinkTrace will follow up on that exact missing point within the same topic.
-                      </p>
-                    )}
-                    {studyHelperMode === 'check' && (
-                      <div className="space-y-2 text-xs">
-                        <textarea rows={2} value={studyDraftInput} onChange={(e) => setStudyDraftInput(e.target.value)} placeholder="Draft your notes here..." className="w-full rounded-xl border border-stone-300 p-2.5 text-xs" />
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => setStudyDraftFeedback(studyDraftInput.trim() ? '✓ Draft checked.' : 'Enter text first.')} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Check Draft</button>
-                          {studyDraftInput.trim() && (
-                            <button type="button" onClick={() => { setDocumentText(studyDraftInput.trim()); setStudentStage('submit'); }} className="px-3 py-1.5 rounded-lg bg-terracotta-600 text-white font-bold">Use in Document Input</button>
-                          )}
-                        </div>
-                        {studyDraftFeedback && <div className="font-semibold text-sage-800">{studyDraftFeedback}</div>}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs font-semibold">
-                    <div className={`py-2 rounded-xl border ${studentStage === 'submit' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-stone-200'}`}>{t.step1Submit}</div>
-                    <div className={`py-2 rounded-xl border ${studentStage === 'chat' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-stone-200'}`}>{t.step2Verify}</div>
-                    <div className={`py-2 rounded-xl border ${studentStage === 'results' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-500 border-stone-200'}`}>{t.step3Feedback}</div>
-                  </div>
-
-                  {studentStage === 'submit' && (
-                    <div className="hc-card bg-white rounded-2xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-4">
-                      <input ref={ocrFileInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={handleOcrFileSelected} className="hidden" />
-
-                      <div>
-                        <span className="text-[11px] font-bold uppercase text-terracotta-600">{activeRubric?.week} • {activeRubric?.grade}</span>
-                        <h3 className="font-bold text-lg">{activeRubric?.title}</h3>
-                      </div>
-
-                      {uploadedFileMeta && (
-                        <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                          <div>
-                            <div className="font-bold text-slate-900">📄 {uploadedFileMeta.name}</div>
-                            <div className="font-mono text-[11px] text-slate-500">{uploadedFileMeta.type} • {uploadedFileMeta.sizeKb} KB • <strong>{uploadedFileMeta.status}</strong></div>
-                          </div>
-                          <div className="flex gap-2">
-                            <button type="button" disabled={ocrProcessing} onClick={handleTriggerOcrFilePicker} className="px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-bold">Replace</button>
-                            <button type="button" disabled={ocrProcessing} onClick={handleRemoveUploadedFile} className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold">Remove</button>
-                          </div>
-                        </div>
-                      )}
-
-                      {ocrStatusMessage && (
-                        <div className="p-3 rounded-xl bg-sky-50 border border-sky-200 text-xs font-semibold text-sky-950">{ocrStatusMessage}</div>
-                      )}
-
-                      {ocrErrorMessage && (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">✗ {ocrErrorMessage}</div>
-                      )}
-
-                      <textarea
-                        rows={7}
-                        value={documentText}
-                        onChange={(e) => {
-                          setDocumentText(e.target.value);
-                          if (submitValidationError) setSubmitValidationError('');
-                        }}
-                        placeholder={t.submitPlaceholder}
-                        className="w-full rounded-xl border border-stone-300 p-3.5 text-sm"
-                      />
-
-                      {submitValidationError && (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">{submitValidationError}</div>
-                      )}
-
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <button type="button" disabled={ocrProcessing} onClick={handleTriggerOcrFilePicker} className="px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-50 text-xs font-bold">
-                          📷 {ocrProcessing ? 'Extracting…' : t.uploadMockBtn}
-                        </button>
-                        <button type="button" disabled={ocrProcessing || !documentText.trim()} onClick={handleStartDocumentCheckIn} className="hc-btn-primary px-5 py-2.5 rounded-xl bg-terracotta-600 text-white text-sm font-bold hover:bg-terracotta-700 disabled:opacity-50">
-                          {t.startConvoBtn} →
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {studentStage === 'chat' && currentQuestionObj && (
-                    <div className="space-y-4">
-                      <div className="hc-card bg-white rounded-2xl p-4 border border-stone-200 shadow-sm space-y-2">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold uppercase text-slate-500">{t.extractedClaimsTitle}</span>
-                          <span className="font-mono font-bold text-terracotta-700">
-                            Running Score: {formatMarkValue(liveTotals.obtainedMarks)} / {liveTotals.maxMarks}
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {identifiedTopics.map((tp, i) => (
-                            <span key={tp.id} className={`text-xs px-3 py-1 rounded-xl border ${i === currentQuestionIdx ? 'bg-terracotta-100 border-terracotta-300 text-terracotta-950 font-bold' : 'bg-stone-100 border-stone-200 text-slate-700'}`}>
-                              {i + 1}. {tp.title}
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-
-                      {latestEvaluation && (
-                        <div role="status" className={`p-4 rounded-2xl border text-xs space-y-1.5 ${
-                          latestEvaluation.verdict === 'correct'
-                            ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                            : latestEvaluation.verdict === 'partially_correct'
-                            ? 'bg-amber-50 border-amber-300 text-amber-950'
-                            : 'bg-rose-50 border-rose-300 text-rose-950'
-                        }`}>
-                          <div className="font-extrabold text-sm">
-                            {latestEvaluation.verdictLabel} — Marks: {formatMarkValue(latestEvaluation.marksObtained)} / {latestEvaluation.maxMarks}
-                          </div>
-                          <div><strong>Explained correctly:</strong> {latestEvaluation.explainedCorrectly}</div>
-                          <div><strong>Missing point:</strong> {latestEvaluation.missingPoint}</div>
-                          <div><strong>Correct answer (from document):</strong> {latestEvaluation.correctAnswer}</div>
-                          <div><strong>Why these marks were awarded:</strong> {latestEvaluation.reasonForMarks}</div>
-                        </div>
-                      )}
-
-                      <div className="hc-card bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
-                        <div className="px-4 py-3 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span>
-                            Question {currentQuestionIdx + 1}/{generatedQuestions.length} • Topic: <strong>{currentQuestionObj.sourceTopic}</strong>
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button type="button" onClick={() => setShowChatHelper(!showChatHelper)} className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300 font-bold">
-                              {showChatHelper ? '▾ Hide Document Excerpt' : '▸ Document Excerpt'}
-                            </button>
-                            <span className="px-2.5 py-0.5 rounded-full bg-terracotta-100 text-terracotta-900 font-semibold">
-                              {currentQuestionObj.isFollowUp ? 'Same-Topic Follow-Up' : currentQuestionObj.questionType}
-                            </span>
-                          </div>
-                        </div>
-
-                        {showChatHelper && (
-                          <div className="px-4 py-3 bg-amber-50/80 border-b border-amber-200 text-xs text-slate-800 space-y-1">
-                            <div className="font-bold text-amber-950">Supporting Document Excerpt ({currentQuestionObj.sourceTopic})</div>
-                            <p className="leading-relaxed">"{currentQuestionObj.supportingExcerpt}"</p>
-                          </div>
-                        )}
-
-                        <div className="p-4 space-y-3">
-                          <div className="p-4 rounded-2xl bg-stone-100 text-slate-900 text-sm font-medium leading-relaxed">
-                            {currentQuestionObj.question}
-                          </div>
-
-                          <form onSubmit={handleSubmitQuestionAnswer} className="space-y-2.5">
-                            <div className="flex gap-2">
-                              <input
-                                type="text"
-                                value={studentInput}
-                                onChange={(e) => {
-                                  const v = e.target.value;
-                                  if (v.trim()) markQuestionStartIfNeeded();
-                                  setStudentInput(v);
-                                }}
-                                placeholder={t.typeAnswerPlaceholder}
-                                className="flex-1 rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-sm"
-                              />
-                              <button type="submit" className="hc-btn-primary px-5 py-2.5 rounded-xl bg-terracotta-600 text-white text-sm font-bold hover:bg-terracotta-700">
-                                {currentQuestionIdx + 1 >= generatedQuestions.length && !activeFollowUpQuestion ? 'Submit' : t.sendBtn}
-                              </button>
-                            </div>
-                            <div className="flex items-center justify-between text-xs text-slate-500">
-                              <button type="button" onClick={() => {
-                                markQuestionStartIfNeeded();
-                                setStudentInput(prev => prev || `Focus on ${currentQuestionObj.sourceTopic}: `);
-                              }} className="text-amber-800 font-semibold hover:underline">
-                                💡 {t.needHintBtn}
-                              </button>
-                              <span>{currentQuestionObj.maxMarks} Marks Max • Meaning & Partial Credit</span>
-                            </div>
-                          </form>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {studentStage === 'results' && finalSummaryBox && (
-                    <div className="space-y-5">
-                      <div className="hc-card bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-5">
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-4">
-                          <div>
-                            <span className="text-xs font-bold uppercase text-sage-700">Assessment Complete</span>
-                            <h3 className="text-xl font-bold mt-0.5">Document Evaluation & Question Breakdown</h3>
-                          </div>
-                          <div className="flex gap-2">
-                            {activeUnitStudents[0] && (
-                              <button type="button" onClick={() => setCertificateStudent(activeUnitStudents[0])} className="px-3.5 py-2 rounded-xl border border-stone-300 bg-stone-100 text-xs font-bold">
-                                {t.printStudentCertBtn}
-                              </button>
-                            )}
-                            {(currentUser.role === 'teacher' || currentUser.role === 'admin') && (
-                              <button type="button" onClick={() => setActiveView('teacher')} className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
-                                View Teacher Studio →
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="space-y-3">
-                          {questionResults.map((item, idx) => (
-                            <div key={idx} className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-1.5 text-xs">
-                              <div className="flex items-center justify-between font-bold gap-2">
-                                <span>Q{idx + 1} • Topic: {item.sourceTopic}</span>
-                                <span className="px-2.5 py-0.5 rounded-full bg-slate-900 text-white font-mono">
-                                  {formatMarkValue(item.marksObtained)} / {item.maxMarks} ({item.evaluation?.verdictLabel || item.verdict})
-                                </span>
-                              </div>
-                              <div className="font-semibold text-slate-800">{item.question}</div>
-                              <div className="text-slate-700"><strong>Your answer:</strong> "{item.studentAnswer}"</div>
-                              <div className="text-sage-800"><strong>Explained correctly:</strong> {item.evaluation?.explainedCorrectly}</div>
-                              <div className="text-rose-800"><strong>Missing point:</strong> {item.evaluation?.missingPoint}</div>
-                              <div className="text-slate-800"><strong>Correct answer:</strong> {item.evaluation?.correctAnswer}</div>
-                              <div className="text-slate-600"><strong>Why these marks were awarded:</strong> {item.evaluation?.reasonForMarks}</div>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Targeted Practice Grounded in Uploaded Document */}
-                        <div className="bg-stone-50 rounded-xl p-4 border border-stone-200 space-y-3">
-                          <span className="text-xs font-bold uppercase text-terracotta-700">{t.targetedPractice}</span>
-                          <p className="text-xs text-slate-800 font-semibold">
-                            Topic: {activePracticeQuestion?.sourceTopic || 'Uploaded Document'} — {activePracticeQuestion?.evaluation?.missingPoint || activePracticeQuestion?.question}
-                          </p>
-                          <div className="flex gap-2">
-                            <input type="text" value={practiceInput} onChange={(e) => setPracticeInput(e.target.value)} placeholder="Write a practice answer based on your uploaded document..." className="flex-1 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs" />
-                            <button type="button" onClick={handleCheckTargetedPractice} className="px-4 py-2 rounded-xl bg-terracotta-600 text-white text-xs font-bold">Check</button>
-                          </div>
-                          {practiceFeedback && (
-                            <div className="p-2.5 rounded-lg bg-white border border-stone-300 text-xs font-semibold text-slate-800">{practiceFeedback.banner}</div>
-                          )}
-                        </div>
-
-                        {/* Two Side-by-Side Boxes: Total Marks & Time Taken */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-stone-200">
-                          <div className="rounded-2xl border border-stone-300 bg-stone-50 p-4 text-center space-y-1">
-                            <div className="text-xs font-bold uppercase text-slate-600">Total Marks</div>
-                            <div className="text-2xl font-extrabold text-slate-900">
-                              {formatMarkValue(finalSummaryBox.obtainedMarks)} / {finalSummaryBox.maxMarks}
-                            </div>
-                          </div>
-                          <div className="rounded-2xl border border-stone-300 bg-stone-50 p-4 text-center space-y-1">
-                            <div className="text-xs font-bold uppercase text-slate-600">Time Taken</div>
-                            <div className="text-2xl font-extrabold text-slate-900">
-                              {finalSummaryBox.timeTakenLabel}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex justify-end">
-                          <button type="button" onClick={resetStudentFlowState} className="px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold text-slate-700 hover:bg-stone-100">
-                            ↻ {t.retryFreshBtn}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Engineering Basic Concepts Section */}
-                  <section className="hc-card bg-white rounded-2xl p-5 sm:p-6 border border-stone-200 shadow-sm space-y-4">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase text-terracotta-600">Core Foundations • Engineering & Computer Science</span>
-                      <h3 className="text-lg font-bold mt-0.5">Engineering Basic Concepts</h3>
-                      <p className="text-xs text-slate-600 mt-1">Beginner-friendly explanations of core digital electronics, computer engineering, and hardware fundamentals.</p>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                      {ENGINEERING_BASIC_CONCEPTS.map(item => (
-                        <div key={item.id} className="p-4 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-sm text-slate-900">{item.title}</span>
-                            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-terracotta-100 text-terracotta-900">{item.tag}</span>
-                          </div>
-                          <p className="text-xs text-slate-700 leading-relaxed">{item.summary}</p>
-                          <p className="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-stone-200"><strong>Key Takeaway:</strong> {item.keyPoint}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                </div>
-              )}
-            </main>
-          </div>
-
-          {certificateStudent && (
-            <div className="certificate-print-root fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
-              <div className="certificate-sheet bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-stone-300 p-6 sm:p-8 space-y-5 text-slate-900">
-                <div className="no-print flex items-center justify-between border-b border-stone-200 pb-3">
-                  <span className="text-xs font-bold uppercase text-terracotta-700">Student Submission & Evaluation Report</span>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">🖨 Print / Save PDF</button>
-                    <button type="button" onClick={() => setCertificateStudent(null)} className="w-8 h-8 rounded-full bg-stone-100 font-bold text-slate-600">✕</button>
-                  </div>
-                </div>
-                {(() => {
-                  const certTotals = computeTotalScoreFromBreakdown(certificateStudent.questionBreakdown);
-                  return (
-                    <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-stone-900 pb-4">
-                      <div>
-                        <h2 className="text-xl font-extrabold">{certificateStudent.realName}</h2>
-                        <div className="text-xs font-mono text-slate-500">ID: {certificateStudent.pseudonym} • Status: {certificateStudent.submissionStatus || 'Submitted'} • {certificateStudent.archetype}</div>
-                      </div>
-                      <div className="text-right text-xs space-y-1">
-                        <div className="font-bold text-slate-900">Score: {formatMarkValue(certTotals.obtainedMarks)} / {certTotals.maxMarks}</div>
-                        <div>Start time: <strong>{certificateStudent.startTimeLabel || '—'}</strong> • Submission time: <strong>{certificateStudent.endTimeLabel || '—'}</strong></div>
-                        <div className="font-bold text-sage-800">Total time taken: {certificateStudent.timeTakenLabel || '0s'}</div>
-                      </div>
-                    </div>
-                  );
-                })()}
-                <div className="space-y-2.5">
-                  {(certificateStudent.questionBreakdown || []).map((qItem, idx) => (
-                    <div key={idx} className="p-3.5 rounded-xl border border-stone-200 bg-stone-50 text-xs space-y-1">
-                      <div className="flex justify-between font-bold">
-                        <span>Q{idx + 1} • {qItem.sourceTopic}</span>
-                        <span>{formatMarkValue(qItem.marksObtained)} / {qItem.maxMarks}</span>
-                      </div>
-                      <div className="font-semibold">{qItem.question}</div>
-                      <div><strong>Answer:</strong> "{qItem.studentAnswer}"</div>
-                      <div><strong>Explained correctly:</strong> {qItem.evaluation?.explainedCorrectly}</div>
-                      <div><strong>Missing point:</strong> {qItem.evaluation?.missingPoint}</div>
-                      <div><strong>Correct answer:</strong> {qItem.evaluation?.correctAnswer}</div>
-                      <div><strong>Why these marks were awarded:</strong> {qItem.evaluation?.reasonForMarks}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {showPasteJsonModal && (
-            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 border border-stone-200 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                  <h3 className="text-lg font-bold">Paste Rubric JSON</h3>
-                  <button onClick={() => setShowPasteJsonModal(false)} className="w-8 h-8 rounded-full bg-stone-100 font-bold text-xs">✕</button>
-                </div>
-                <textarea rows={8} value={pasteJsonInput} onChange={(e) => setPasteJsonInput(e.target.value)} placeholder='{"title":"...","objective":"...","concepts":[{"name":"...","description":"..."}]}' className="w-full rounded-xl border border-stone-300 bg-slate-950 text-emerald-200 p-3 text-xs font-mono" />
-                {pasteJsonError && <div className="text-xs font-bold text-rose-700">{pasteJsonError}</div>}
-                <div className="flex justify-end gap-2">
-                  <button type="button" onClick={() => setShowPasteJsonModal(false)} className="px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Cancel</button>
-                  <button type="button" onClick={() => {
-                    try {
-                      const parsed = JSON.parse(pasteJsonInput);
-                      const cand = parsed?.assignment || parsed;
-                      if (!cand?.title || !Array.isArray(cand?.concepts) || !cand.concepts.length) {
-                        setPasteJsonError('Requires title and non-empty concepts array.');
-                        return;
-                      }
-                      const key = `eng_unit_${Date.now()}`;
-                      setAssignmentsMap(prev => ({
-                        ...prev,
-                        [key]: {
-                          id: `eng-assign-${Date.now()}`,
-                          week: cand.week || 'ENG',
-                          title: cand.title,
-                          grade: cand.grade || 'B.E. / B.Tech',
-                          objective: cand.objective || cand.title,
-                          concepts: cand.concepts
-                        }
-                      }));
-                      setAssignmentKey(key);
-                      setShowPasteJsonModal(false);
-                    } catch (_) {
-                      setPasteJsonError('Invalid JSON syntax.');
-                    }
-                  }} className="px-5 py-2 rounded-xl bg-sage-600 text-white text-xs font-bold">Import Rubric</button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {showCreateModal && (
-            <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 border border-stone-200 shadow-2xl">
-                <div className="flex items-center justify-between border-b border-stone-200 pb-3">
-                  <h3 className="text-lg font-bold">Create Engineering Rubric</h3>
-                  <button onClick={() => setShowCreateModal(false)} className="w-8 h-8 rounded-full bg-stone-100 font-bold text-xs">✕</button>
-                </div>
-                <form onSubmit={handleSaveAssignmentModal} className="space-y-3">
-                  <input type="text" required value={newAssignTitle} onChange={(e) => setNewAssignTitle(e.target.value)} placeholder="Assignment Title" className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
-                  <textarea rows={2} required value={newAssignObjective} onChange={(e) => setNewAssignObjective(e.target.value)} placeholder="Learning Objective" className="w-full rounded-xl border border-stone-300 px-3 py-2 text-sm" />
-                  {newAssignConcepts.map((c, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-                      <input type="text" required value={c.name} onChange={(e) => {
-                        const next = [...newAssignConcepts];
-                        next[idx] = { ...c, name: e.target.value };
-                        setNewAssignConcepts(next);
-                      }} placeholder="Concept Name" className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs" />
-                      <textarea rows={2} required value={c.description} onChange={(e) => {
-                        const next = [...newAssignConcepts];
-                        next[idx] = { ...c, description: e.target.value };
-                        setNewAssignConcepts(next);
-                      }} placeholder="Expected concept meaning" className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs" />
-                    </div>
-                  ))}
-                  {createError && <div className="text-xs font-bold text-rose-700">{createError}</div>}
-                  <div className="flex justify-end gap-2">
-                    <button type="button" onClick={() => setShowCreateModal(false)} className="px-4 py-2 rounded-xl border border-stone-300 text-xs font-bold">Cancel</button>
-                    <button type="submit" className="px-5 py-2 rounded-xl bg-sage-600 text-white text-xs font-bold">Publish Rubric</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-        </div>
-      );
-    }
-
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(
-      <ErrorBoundary>
-        <ThinkTraceApp />
-      </ErrorBoundary>
-    );
-  </script>
-</body>
-</html>
+                              <p className="t
